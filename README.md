@@ -1,0 +1,1 @@
+# jellyfin-photo-viewer-enhance
