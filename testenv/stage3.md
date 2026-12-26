@@ -9,7 +9,7 @@
 | 명령 | 내용 |
 |---|---|
 | `docker run --rm -v "$PWD:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet test Jellyfin.Plugin.PhotoViewEnhance.Tests` | 단위 시험 33건(3단계 13건). 저장소 최상위 폴더에서 실행 |
-| `node check_script.js` | layout 3종의 실행 횟수와 화면 전환 알림, 오류 상황 4종. `testenv` 폴더에서 실행 |
+| `node check_script.js` | 두 주소의 응답(설정 이름 4개, `no-store`), layout 3종의 실행 횟수와 화면 전환 알림, 오류 상황 4종. `testenv` 폴더에서 실행 |
 
 - base URL 확인: 서버의 네트워크 설정에서 base URL을 `/jellyfin`으로 바꾸고 재시작한 뒤 `check_script.js`를 다시 실행
 

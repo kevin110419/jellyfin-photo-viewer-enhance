@@ -1,11 +1,25 @@
-// 3단계 확인: layout별 script 실행 횟수와 화면 전환 알림, script 오류 시 Jellyfin의 동작
+// 3단계 확인: 서버 응답, layout별 script 실행 횟수와 화면 전환 알림, script 오류 시 Jellyfin의 동작
 // 사용법: node check_script.js (플러그인을 설치한 시험 서버 필요)
 // 서버의 base URL 설정이나 다른 플러그인 설치 여부와 관계없이 같은 명령으로 확인
 const assert = require('node:assert/strict');
-const { openBrowser, openAlbum } = require('./measure_browser.js');
+const { SERVER, openBrowser, openAlbum } = require('./measure_browser.js');
 
 const CORNER = { position: { x: 20, y: 20 } }; // 카드 가운데에는 재생 버튼이 있으므로 모서리를 클릭
 const card = (page, type, text = '') => page.locator(`.card[data-type=${type}]:visible`, { hasText: text }).first();
+
+// 설정 이름이 빠지면 해당 기능이 오류 없이 꺼지고, 브라우저가 응답을 보관하면 이전 script를 계속 사용하므로 확인
+async function checkResponses() {
+    const { url } = await fetch(`${SERVER}/web/`); // base URL이 있으면 자동으로 이동한 주소
+    const [script, settings] = await Promise.all(['client.js', 'settings'].map((name) =>
+        fetch(new URL(`../PhotoViewEnhance/${name}`, url))));
+    for (const response of [script, settings]) {
+        assert.equal(response.status, 200, response.url);
+        assert.equal(response.headers.get('Cache-Control'), 'no-store', response.url);
+    }
+    assert.deepEqual(Object.keys(await settings.json()).sort(),
+        ['EnableListFileNames', 'EnableTypeFilter', 'EnableViewerFileNames', 'EnableViewerVideoPlayback']);
+    console.log('서버 응답: 설정 4개, 브라우저 보관 금지 정상');
+}
 
 // 마지막 화면 전환 알림을 받은 시점의 주소와 표시 중인 화면 기록
 function recordPageChange() {
@@ -38,10 +52,10 @@ async function checkLayout(layout) {
         });
         await page.addInitScript(recordPageChange);
         await page.goto(context.pages()[0].url());
-        await card(page, 'CollectionFolder').waitFor();
+        await card(page, 'CollectionFolder', '사진').waitFor();
         assert.equal(await page.locator('script[src*="PhotoViewEnhance/client.js"]').count(), 1);
 
-        await expectPageChange(page, '라이브러리', () => card(page, 'CollectionFolder').click(CORNER));
+        await expectPageChange(page, '라이브러리', () => card(page, 'CollectionFolder', '사진').click(CORNER));
         if (layout === 'modern') {
             const menu = page.locator('[aria-controls=library-view-menu]');
             await expectPageChange(page, '사진 탭', async () => {
@@ -55,6 +69,9 @@ async function checkLayout(layout) {
         await expectPageChange(page, '뒤로 가기', () => page.goBack());
         assert.equal(starts.length, 1, starts.join('\n'));
         console.log(`${layout}: 1회 실행, 화면 전환 알림 정상`);
+    } catch (error) {
+        // 동시에 실행한 시험 중 어느 것이 실패했는지 표시
+        throw new Error(`${layout} 확인 실패`, { cause: error });
     } finally {
         await close();
     }
@@ -78,6 +95,8 @@ async function checkFailure(name, breakPage) {
         await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0, null, { timeout: 20000 });
         console.log(`${name}: 목록, 뷰어, 비디오 재생 정상. 발생한 오류 ${errors.length}건`);
         return errors;
+    } catch (error) {
+        throw new Error(`${name} 확인 실패`, { cause: error });
     } finally {
         await close();
     }
@@ -86,6 +105,7 @@ async function checkFailure(name, breakPage) {
 async function main() {
     const SCRIPT = '**/PhotoViewEnhance/client.js';
     const SETTINGS = '**/PhotoViewEnhance/settings';
+    await checkResponses();
     await Promise.all(['modern', 'desktop-legacy', 'tv'].map(checkLayout));
     const [thrown, listener, settings] = await Promise.all([
         checkFailure('script 실행 오류', (page) => page.route(SCRIPT,
