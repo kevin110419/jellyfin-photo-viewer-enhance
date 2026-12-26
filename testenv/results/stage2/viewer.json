@@ -1,0 +1,26 @@
+[
+  {
+    "user": "download-on",
+    "fileName": "webp 01.webp",
+    "request": "/Items/{id}/Download?ApiKey",
+    "animated": true
+  },
+  {
+    "user": "download-on",
+    "fileName": "gif 01.gif",
+    "request": "/Items/{id}/Download?ApiKey",
+    "animated": true
+  },
+  {
+    "user": "download-off",
+    "fileName": "webp 01.webp",
+    "request": "/Items/{id}/Images/Primary?tag&quality",
+    "animated": true
+  },
+  {
+    "user": "download-off",
+    "fileName": "gif 01.gif",
+    "request": "/Items/{id}/Images/Primary?tag&quality",
+    "animated": true
+  }
+]

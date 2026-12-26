@@ -1,6 +1,12 @@
+using System.IO;
+using System.Linq;
+using Jellyfin.Plugin.PhotoViewEnhance.Drawing;
+using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
+using MediaBrowser.Controller.Drawing;
 using MediaBrowser.Controller.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.PhotoViewEnhance;
 
@@ -9,8 +15,16 @@ namespace Jellyfin.Plugin.PhotoViewEnhance;
 /// </summary>
 public class PluginServiceRegistrator : IPluginServiceRegistrator
 {
-    // 1단계에는 등록할 서비스 없음
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
+        // 서버의 등록이 끝난 뒤 호출되므로 기존 처리기를 찾을 수 있음.
+        // 같은 interface를 다시 등록하면 서버는 마지막에 등록된 것을 사용
+        var original = serviceCollection.Last(service => service.ServiceType == typeof(IImageProcessor)).ImplementationType!;
+        serviceCollection.AddSingleton(original);
+        serviceCollection.AddSingleton<IImageProcessor>(provider => new StillImageProcessor(
+            (IImageProcessor)provider.GetRequiredService(original),
+            new StillFrameExtractor(Path.Combine(
+                provider.GetRequiredService<IApplicationPaths>().CachePath, "photo-view-enhance")),
+            provider.GetRequiredService<ILogger<StillImageProcessor>>()));
     }
 }

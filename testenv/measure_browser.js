@@ -52,6 +52,13 @@ async function openAlbum(page, url) {
     await sleep(1000);
 }
 
+// 0.5초 간격으로 찍은 두 화면이 다르면 애니메이션 재생 중
+async function isAnimated(page) {
+    const firstShot = await page.screenshot();
+    await sleep(500);
+    return !firstShot.equals(await page.screenshot());
+}
+
 // 컨테이너의 1번 프로세스(Jellyfin)와 종료된 자식 프로세스가 사용한 CPU 시간(초)
 function serverCpu() {
     const stat = execFileSync('docker', ['exec', CONTAINER, 'cat', '/proc/1/stat'], { encoding: 'utf8' });
@@ -86,9 +93,7 @@ async function measureCpu(folder) {
     const start = await snapshot();
     await openAlbum(page, albums[folder]);
     const loaded = await snapshot();
-    const firstShot = await page.screenshot();
-    await sleep(500);
-    const animated = !firstShot.equals(await page.screenshot());
+    const animated = await isAnimated(page);
 
     const idleStart = await snapshot();
     await sleep(MEASURE_SECONDS * 1000);
@@ -153,9 +158,7 @@ async function inspectViewer(user, fileName) {
     await slide.waitFor();
     await sleep(2000);
     const source = new URL(await slide.getAttribute('src'));
-    const firstShot = await page.screenshot();
-    await sleep(500);
-    const animated = !firstShot.equals(await page.screenshot());
+    const animated = await isAnimated(page);
     await close();
     const request = source.pathname.replace(/[0-9a-f]{32}/, '{id}') + '?' + [...source.searchParams.keys()].join('&');
     return { user, fileName, request, animated };
@@ -190,4 +193,4 @@ if (require.main === module) {
     main();
 }
 
-module.exports = { SERVER, CONTAINER, openBrowser };
+module.exports = { SERVER, CONTAINER, openBrowser, openAlbum, isAnimated };

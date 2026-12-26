@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | 0 | 시험 환경과 기준값 | 공통 | 없음 | 완료 |
 | 1 | 플러그인 골격과 설정 | R7 | 0 | 완료 |
-| 2 | 정지 섬네일 | R2, R3 | 1 | 대기 |
+| 2 | 정지 섬네일 | R2, R3 | 1 | 완료 |
 | 3 | 스크립트 주입 | R6 | 1 | 대기 |
 | 4 | 파일명 표시 | R4, R5 | 3 | 대기 |
 | 5 | 유형 필터 | R1 | 3 | 대기 |
@@ -46,6 +46,7 @@ jellyfin-photo-viewer-enhance/
   Jellyfin.Plugin.PhotoViewEnhance.Tests/
   testenv/                             시험 서버, 시험 파일 생성, 측정
     baseline.md                        0단계 기준값
+    stage2.md                          2단계 결과와 비교값
 ```
 
 ## 0단계. 시험 환경과 기준값
@@ -107,6 +108,9 @@ jellyfin-photo-viewer-enhance/
 
 ## 2단계. 정지 섬네일 (R2, R3)
 
+- 결과: [testenv/stage2.md](testenv/stage2.md)
+- 빌드와 설치 명령은 1단계와 동일
+
 **선행 조건**
 - 1단계 완료
 - 0단계의 섬네일 응답 기준값
@@ -137,6 +141,7 @@ jellyfin-photo-viewer-enhance/
 **추가 기능 연계**
 - A4: `AnimatedImageDetector`에 프레임 수 확인을 더해 배지 판별에 사용
 - A5: 예약 작업이 `StillFrameExtractor`를 그대로 호출할 수 있도록 HTTP 요청과 분리
+  - 서버의 cache 정리 작업이 30일 지난 정지 이미지를 삭제하므로 [소스], 사전 생성 주기를 정할 때 고려 필요
 - A6: 추출할 프레임 번호를 매개변수로 받으면 확장 가능. 번호가 달라지면 보관 파일명도 달라져야 함
 
 ## 3단계. 스크립트 주입 (R6)
