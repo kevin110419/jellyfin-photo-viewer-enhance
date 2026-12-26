@@ -12,7 +12,7 @@
 | 1 | 플러그인 골격과 설정 | R7 | 0 | 완료 |
 | 2 | 정지 섬네일 | R2, R3 | 1 | 완료 |
 | 3 | 스크립트 주입 | R6 | 1 | 완료 |
-| 4 | 파일명 표시 | R4, R5 | 3 | 대기 |
+| 4 | 파일명 표시 | R4, R5 | 3 | 완료 |
 | 5 | 유형 필터 | R1 | 3 | 대기 |
 | 6 | 뷰어의 비디오 재생 | R8 | 4, 5 | 대기 |
 | 7 | 통합 검증 | 필수 전체 | 2, 6 | 대기 |
@@ -48,6 +48,7 @@ jellyfin-photo-viewer-enhance/
     baseline.md                        0단계 기준값
     stage2.md                          2단계 결과와 비교값
     stage3.md                          3단계 결과
+    stage4.md                          4단계 결과
 ```
 
 ## 0단계. 시험 환경과 기준값
@@ -178,6 +179,9 @@ jellyfin-photo-viewer-enhance/
 
 ## 4단계. 파일명 표시 (R4, R5)
 
+- 결과: [testenv/stage4.md](testenv/stage4.md)
+- 빌드와 설치 명령은 1단계와 동일
+
 **선행 조건**
 - 3단계 완료
 
@@ -188,7 +192,9 @@ jellyfin-photo-viewer-enhance/
 - 뷰어: `.slideshowDialog` 안의 `.swiper-slide-active`에서 `data-itemid` 획득
 - 파일명 조회: 여러 id를 묶어 `Items?Ids=...&Fields=Path` 한 번으로 요청
   - 경로 구분자는 `/`와 `\` 모두 처리. 서버 OS에 따라 다르기 때문
-- 새 카드와 슬라이드 감지: `MutationObserver`
+  - `/`로 시작하는 경로는 `/`로만 구분. Linux에서는 파일명에 `\`를 쓸 수 있기 때문
+  - 주소 길이 제한을 넘지 않도록 100개씩 요청. 조회한 아이템은 `client.js`의 `items`에 보관하며 6단계에서도 사용
+- 새 카드와 슬라이드 감지: `MutationObserver`. 3단계의 화면 전환 알림은 카드가 추가되기 전에 발생하므로 사용하지 않음
 
 **완료 조건**
 - feature-spec R4, R5의 수용 기준 충족

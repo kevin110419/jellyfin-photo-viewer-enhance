@@ -13,7 +13,7 @@
 
 | 순서 | 명령(`testenv` 폴더에서 실행) | 내용 |
 |---|---|---|
-| 1 | `python3 make_media.py` | 시험 파일 43개 생성 |
+| 1 | `python3 make_media.py` | 시험 파일 46개 생성. 이 중 `파일명 확인` 폴더의 3개는 4단계에서 추가했으므로 아래 기준값에 없음 |
 | 2 | `docker compose up -d` | 서버 시작. 주소는 `http://127.0.0.1:8096` |
 | 3 | `python3 setup_server.py` | 라이브러리와 사용자 생성, 스캔 2회 |
 | 4 | `python3 measure_images.py results/<이름>/images.csv` | 이미지 응답 기록. `results/<이름>` 폴더를 먼저 생성 |

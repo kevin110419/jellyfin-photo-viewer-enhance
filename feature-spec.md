@@ -4,11 +4,12 @@
 - 대상: Jellyfin Server / Web client 12.4.0, `net10.0`
 - 근거: 개발용 참조 문서 `REFERENCE.md`(이하 REF, 저장소에 미포함), `jellyfin/jellyfin`·`jellyfin/jellyfin-web`의 `v12.4` tag
 - 작업 순서: [masterplan.md](masterplan.md)
-- 시험 기록: [testenv/baseline.md](testenv/baseline.md)(플러그인 없는 상태), [testenv/stage2.md](testenv/stage2.md)(R2, R3), [testenv/stage3.md](testenv/stage3.md)(R6)
+- 시험 기록: [testenv/baseline.md](testenv/baseline.md)(플러그인 없는 상태), [testenv/stage2.md](testenv/stage2.md)(R2, R3), [testenv/stage3.md](testenv/stage3.md)(R6), [testenv/stage4.md](testenv/stage4.md)(R4, R5)
 - 변경 이력
   - 2026-12-25: 사용자 결정으로 A1(뷰어의 비디오 재생)을 `추가`에서 `필수`로 변경, ID를 R8로 교체. 나머지 ID는 유지하며 A1은 재사용하지 않음
   - 2026-12-26: 0~2단계의 확인 결과 반영. R1의 요청 변경 방식, R2·R3의 구현 결과, 7장의 제약 추가
   - 2026-12-26: 3단계의 확인 결과 반영. R6의 구현 결과, R7의 설정 적용 시점 추가
+  - 2026-12-26: 4단계의 확인 결과 반영. R4, R5의 구현 결과 추가
 
 확인 수준 표기:
 
@@ -145,6 +146,7 @@ Jellyfin의 사진 라이브러리에서 다음 세 가지 문제를 해결하�
 - 표시 방식: 카드 요소에 속성을 추가하고 CSS로 출력. React가 관리하는 DOM에 자식 요소를 넣지 않기 위함
 - 제목이 이미 표시되는 화면에서는 파일명으로 대체해 중복 표시 방지
 - 긴 이름은 한 줄로 말줄임
+- 홈 화면의 "최근 사진"처럼 사진 카드가 있는 다른 화면에도 적용 [서버]
 - 수용 기준
   - 최상위 목록, 하위 폴더, 앨범에서 모든 사진에 파일명 표시
   - 스크롤, 페이지 이동, 필터 변경 후에도 이름과 사진이 일치
@@ -152,7 +154,8 @@ Jellyfin의 사진 라이브러리에서 다음 세 가지 문제를 해결하�
 ### R5. 뷰어의 파일명 표시
 
 - 현재 슬라이드의 파일명을 화면 하단에 상시 표시. 하단 버튼과 겹치지 않는 위치
-- 슬라이드의 `data-itemid`로 파일명 조회 [소스]
+- 슬라이드의 `data-itemid`로 파일명 조회 [서버]
+- 비디오 슬라이드에는 표시하지 않음 [서버]
 - 파일명은 `textContent`로 출력. HTML로 해석하면 파일명을 통한 스크립트 삽입이 가능하기 때문
 - 수용 기준: 버튼, 키보드, swipe, 자동 재생으로 이동할 때마다 현재 사진의 파일명으로 갱신
 

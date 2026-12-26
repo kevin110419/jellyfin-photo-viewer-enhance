@@ -15,7 +15,8 @@ def read(path):
 
 def main():
     before, after = read(sys.argv[1]), read(sys.argv[2])
-    assert before.keys() == after.keys(), '시험 파일 구성이 다름'
+    # 기준값을 기록한 뒤 추가한 시험 파일은 비교에서 제외
+    assert before.keys() <= after.keys(), '기준값의 시험 파일이 없음'
 
     changed = 0
     for key, old in before.items():

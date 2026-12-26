@@ -83,6 +83,11 @@ def main():
     photo(missing / 'IMG_10.jpg', 'indigo')
     photo(missing / 'IMG_2.jpg', 'sienna')  # 비디오 이름과 겹치지 않는 비교용 파일
 
+    names = ROOT / '파일명 확인'
+    photo(names / '<img src=x onerror=window.injected=1>.jpg', 'maroon')
+    photo(names / '역슬래시\\포함.jpg', 'darkgreen')
+    photo(names / f'{"긴 이름 " * 20}.jpg', 'midnightblue')
+
     clips = ROOT / '움짤'
     jobs = [
         (video, mixed / '비디오 01.mp4', 0),
