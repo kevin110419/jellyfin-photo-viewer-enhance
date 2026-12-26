@@ -30,7 +30,8 @@
                         <input is="emby-checkbox" type="checkbox" name="EnableViewerVideoPlayback" />
                         <span>뷰어 비디오 재생</span>
                     </label>
-                    <button is="emby-button" type="submit" class="raised button-submit block"><span>저장</span></button>
+                    <!-- 읽지 못한 값을 저장하지 않도록 설정값을 표시한 뒤에만 활성화 -->
+                    <button is="emby-button" type="submit" disabled class="raised button-submit block"><span>저장</span></button>
                 </form>
             </div>
         </div>
@@ -40,15 +41,23 @@
                 const page = document.querySelector('#photoViewEnhanceConfigPage');
                 const form = page.querySelector('form');
                 const checkboxes = form.querySelectorAll('input[type=checkbox]');
+                const saveButton = form.querySelector('button[type=submit]');
+
+                function showError(error) {
+                    // 연결이 끊긴 오류에는 상태 코드가 없어 오류 창에 undefined가 표시되므로 문구 지정
+                    Dashboard.processErrorResponse(error.status ? error : { statusText: '서버에 연결할 수 없음' });
+                }
 
                 page.addEventListener('pageshow', function () {
+                    saveButton.disabled = true;
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(pluginId).then(function (config) {
                         checkboxes.forEach(function (checkbox) {
                             checkbox.checked = config[checkbox.name];
                         });
+                        saveButton.disabled = false;
                         Dashboard.hideLoadingMsg();
-                    }).catch(Dashboard.processErrorResponse);
+                    }).catch(showError);
                 });
 
                 form.addEventListener('submit', function (event) {
@@ -59,7 +68,7 @@
                             config[checkbox.name] = checkbox.checked;
                         });
                         return ApiClient.updatePluginConfiguration(pluginId, config);
-                    }).then(Dashboard.processPluginConfigurationUpdateResult).catch(Dashboard.processErrorResponse);
+                    }).then(Dashboard.processPluginConfigurationUpdateResult).catch(showError);
                 });
             })();
         </script>
