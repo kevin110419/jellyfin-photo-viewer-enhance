@@ -1,0 +1,74 @@
+[
+  {
+    "run": 1,
+    "folder": "사진만",
+    "animated": false,
+    "images": 7,
+    "megabytes": 0.02,
+    "errorLogs": 1,
+    "loadBrowserCpuSeconds": 0.27,
+    "loadServerCpuSeconds": 1.18,
+    "openBrowserCpuPercent": 0.9,
+    "openServerCpuPercent": 6.1
+  },
+  {
+    "run": 1,
+    "folder": "움짤",
+    "animated": true,
+    "images": 26,
+    "megabytes": 96.72,
+    "errorLogs": 13,
+    "loadBrowserCpuSeconds": 2.32,
+    "loadServerCpuSeconds": 0.39,
+    "openBrowserCpuPercent": 196.4,
+    "openServerCpuPercent": 0.9
+  },
+  {
+    "run": 2,
+    "folder": "사진만",
+    "animated": false,
+    "images": 7,
+    "megabytes": 0.02,
+    "errorLogs": 1,
+    "loadBrowserCpuSeconds": 0.2,
+    "loadServerCpuSeconds": 0.07,
+    "openBrowserCpuPercent": 0.9,
+    "openServerCpuPercent": 0.6
+  },
+  {
+    "run": 2,
+    "folder": "움짤",
+    "animated": true,
+    "images": 26,
+    "megabytes": 96.72,
+    "errorLogs": 13,
+    "loadBrowserCpuSeconds": 2.79,
+    "loadServerCpuSeconds": 0.29,
+    "openBrowserCpuPercent": 195.2,
+    "openServerCpuPercent": 0.7
+  },
+  {
+    "run": 3,
+    "folder": "사진만",
+    "animated": false,
+    "images": 7,
+    "megabytes": 0.02,
+    "errorLogs": 1,
+    "loadBrowserCpuSeconds": 0.29,
+    "loadServerCpuSeconds": 0.05,
+    "openBrowserCpuPercent": 0.6,
+    "openServerCpuPercent": 0.7
+  },
+  {
+    "run": 3,
+    "folder": "움짤",
+    "animated": true,
+    "images": 26,
+    "megabytes": 96.72,
+    "errorLogs": 13,
+    "loadBrowserCpuSeconds": 2.82,
+    "loadServerCpuSeconds": 0.27,
+    "openBrowserCpuPercent": 194,
+    "openServerCpuPercent": 0.6
+  }
+]

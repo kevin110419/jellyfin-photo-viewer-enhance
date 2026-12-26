@@ -1,0 +1,15 @@
+# 시험 전용 서버. 실제 사용 서버와 분리하기 위해 이 컴퓨터에서만 접속 가능
+name: photo-view-enhance-test
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:12.4
+    container_name: photo-view-enhance-test
+    ports:
+      - 127.0.0.1:8096:8096
+    volumes:
+      - config:/config
+      - cache:/cache
+      - ./data/media:/media:ro
+volumes:
+  config:
+  cache:

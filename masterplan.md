@@ -8,7 +8,7 @@
 
 | 단계 | 내용 | 기능 | 선행 단계 | 상태 |
 |---|---|---|---|---|
-| 0 | 시험 환경과 기준값 | 공통 | 없음 | 대기 |
+| 0 | 시험 환경과 기준값 | 공통 | 없음 | 완료 |
 | 1 | 플러그인 골격과 설정 | R7 | 0 | 대기 |
 | 2 | 정지 섬네일 | R2, R3 | 1 | 대기 |
 | 3 | 스크립트 주입 | R6 | 1 | 대기 |
@@ -44,9 +44,13 @@ jellyfin-photo-viewer-enhance/
       ClientController.cs              스크립트와 설정값 제공
       client.js                        필터, 파일명, 비디오 재생 버튼
   Jellyfin.Plugin.PhotoViewEnhance.Tests/
+  testenv/                             시험 서버, 시험 파일 생성, 측정
+    baseline.md                        0단계 기준값
 ```
 
 ## 0단계. 시험 환경과 기준값
+
+- 결과: [testenv/baseline.md](testenv/baseline.md)
 
 **선행 조건**
 - Jellyfin 12.4.0 시험 서버. 실제 사용 서버와 분리
