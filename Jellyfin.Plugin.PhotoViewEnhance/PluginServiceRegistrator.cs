@@ -1,10 +1,12 @@
 using System.IO;
 using System.Linq;
 using Jellyfin.Plugin.PhotoViewEnhance.Drawing;
+using Jellyfin.Plugin.PhotoViewEnhance.Web;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Drawing;
 using MediaBrowser.Controller.Plugins;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -26,5 +28,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             new StillFrameExtractor(Path.Combine(
                 provider.GetRequiredService<IApplicationPaths>().CachePath, "photo-view-enhance")),
             provider.GetRequiredService<ILogger<StillImageProcessor>>()));
+        serviceCollection.AddSingleton<IStartupFilter, ScriptInjectionStartupFilter>();
     }
 }

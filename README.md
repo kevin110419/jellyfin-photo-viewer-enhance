@@ -20,3 +20,4 @@ Jellyfin 12.4.0의 사진 라이브러리를 개선하는 플러그인. 개발 �
 | [masterplan.md](masterplan.md) | 단계별 작업 계획과 상태, 빌드·설치 명령 |
 | [testenv/baseline.md](testenv/baseline.md) | 시험 서버 실행 방법, 플러그인 없는 상태의 기준값 |
 | [testenv/stage2.md](testenv/stage2.md) | 정지 섬네일의 확인 방법과 측정 결과 |
+| [testenv/stage3.md](testenv/stage3.md) | 스크립트 주입의 확인 방법과 결과 |

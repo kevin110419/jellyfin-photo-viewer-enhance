@@ -11,7 +11,7 @@
 | 0 | 시험 환경과 기준값 | 공통 | 없음 | 완료 |
 | 1 | 플러그인 골격과 설정 | R7 | 0 | 완료 |
 | 2 | 정지 섬네일 | R2, R3 | 1 | 완료 |
-| 3 | 스크립트 주입 | R6 | 1 | 대기 |
+| 3 | 스크립트 주입 | R6 | 1 | 완료 |
 | 4 | 파일명 표시 | R4, R5 | 3 | 대기 |
 | 5 | 유형 필터 | R1 | 3 | 대기 |
 | 6 | 뷰어의 비디오 재생 | R8 | 4, 5 | 대기 |
@@ -47,6 +47,7 @@ jellyfin-photo-viewer-enhance/
   testenv/                             시험 서버, 시험 파일 생성, 측정
     baseline.md                        0단계 기준값
     stage2.md                          2단계 결과와 비교값
+    stage3.md                          3단계 결과
 ```
 
 ## 0단계. 시험 환경과 기준값
@@ -146,16 +147,23 @@ jellyfin-photo-viewer-enhance/
 
 ## 3단계. 스크립트 주입 (R6)
 
+- 결과: [testenv/stage3.md](testenv/stage3.md)
+- 빌드와 설치 명령은 1단계와 동일
+
 **선행 조건**
 - 1단계 완료
 
 **진입점**
 - `ScriptInjectionStartupFilter.cs`: `IStartupFilter`로 등록
-  - 대상은 `/web`, `/web/`, `/web/index.html`의 GET 요청
-  - 요청의 `Accept-Encoding`, `Range` 제거 후 받은 HTML의 `</body>` 앞에 script 추가
+  - 대상은 `/web/`, `/web/index.html`의 GET 요청. `/web`은 `/web/`로 이동하는 응답이므로 제외 [서버]
+  - 요청의 `Accept-Encoding`, `Range`, `If-None-Match`, `If-Modified-Since` 제거 후 받은 HTML의 `</body>` 앞에 script 추가
+  - 조건부 요청의 header까지 제거하는 이유: 설치 전에 방문한 브라우저가 304 응답을 받으면 script 없는 `index.html`을 계속 사용
   - 본문이 바뀌므로 `Content-Length` 재계산, `ETag`·`Last-Modified` 제거
+  - script 주소는 `/web/` 기준의 상대 주소. base URL에 따른 분기 불필요
 - `ClientController.cs`: `client.js`와 화면 표시용 설정값 제공. 그 외 서버 정보는 포함하지 않음
+  - 두 응답 모두 `no-store`. 플러그인이나 설정이 바뀌면 다음에 페이지를 불러올 때 적용
 - `client.js`: 화면 전환 감지. Jellyfin은 페이지 전체를 다시 불러오지 않는 SPA이므로 최초 1회 실행만으로는 부족
+  - `viewshow`와 `HISTORY_UPDATE`를 받아 `photoviewenhance:pagechange` 이벤트 하나로 전달. 4~6단계의 기능은 이 이벤트를 사용
 
 **완료 조건**
 - Modern, Legacy, TV layout에서 스크립트가 한 번만 실행됨

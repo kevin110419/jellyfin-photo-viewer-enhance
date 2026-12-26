@@ -4,10 +4,11 @@
 - 대상: Jellyfin Server / Web client 12.4.0, `net10.0`
 - 근거: 개발용 참조 문서 `REFERENCE.md`(이하 REF, 저장소에 미포함), `jellyfin/jellyfin`·`jellyfin/jellyfin-web`의 `v12.4` tag
 - 작업 순서: [masterplan.md](masterplan.md)
-- 시험 기록: [testenv/baseline.md](testenv/baseline.md)(플러그인 없는 상태), [testenv/stage2.md](testenv/stage2.md)(R2, R3)
+- 시험 기록: [testenv/baseline.md](testenv/baseline.md)(플러그인 없는 상태), [testenv/stage2.md](testenv/stage2.md)(R2, R3), [testenv/stage3.md](testenv/stage3.md)(R6)
 - 변경 이력
   - 2026-12-25: 사용자 결정으로 A1(뷰어의 비디오 재생)을 `추가`에서 `필수`로 변경, ID를 R8로 교체. 나머지 ID는 유지하며 A1은 재사용하지 않음
   - 2026-12-26: 0~2단계의 확인 결과 반영. R1의 요청 변경 방식, R2·R3의 구현 결과, 7장의 제약 추가
+  - 2026-12-26: 3단계의 확인 결과 반영. R6의 구현 결과, R7의 설정 적용 시점 추가
 
 확인 수준 표기:
 
@@ -161,6 +162,7 @@ Jellyfin의 사진 라이브러리에서 다음 세 가지 문제를 해결하�
 - 방식: `IStartupFilter`로 middleware를 등록해 `index.html` 응답에 `<script>` 한 줄 추가
   - 설치된 web 파일을 수정하지 않으므로 읽기 전용 설치와 서버 업데이트에 영향 없음
   - 같은 방식을 쓰는 `Jellyfin-JavaScript-Injector`가 Jellyfin 12를 지원. 해당 플러그인 설치는 불필요
+- `index.html`은 압축과 304 응답 없이 매번 전체(약 5.5 KB, 다른 플러그인의 추가 내용 제외) 전송. 이전에 방문한 브라우저에도 script를 전달하기 위함 [서버]
 - 수용 기준
   - 서버의 base URL 설정 유무와 관계없이 동작
   - 주입에 실패해도 Jellyfin 화면은 정상 표시
@@ -176,6 +178,7 @@ Jellyfin의 사진 라이브러리에서 다음 세 가지 문제를 해결하�
 | 뷰어 파일명 표시 | 켜짐 |
 | 뷰어 비디오 재생 | 켜짐 |
 
+- 적용 시점: "정지 섬네일 사용"은 저장 즉시, 나머지 4개는 브라우저에서 페이지를 다시 불러올 때
 - 수용 기준: 각 항목을 끄면 해당 기능만 원래의 Jellyfin 동작으로 복귀
 
 ### R8. 뷰어의 비디오 슬라이드 구분과 재생
