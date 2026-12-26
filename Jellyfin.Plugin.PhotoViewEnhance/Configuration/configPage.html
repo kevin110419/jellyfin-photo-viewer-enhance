@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Photo View Enhance</title>
+</head>
+<body>
+    <div id="photoViewEnhanceConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-button,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <h1>Photo View Enhance</h1>
+                <form>
+                    <!-- name은 PluginConfiguration의 속성 이름과 동일해야 함 -->
+                    <label class="checkboxContainer">
+                        <input is="emby-checkbox" type="checkbox" name="EnableStillThumbnails" />
+                        <span>정지 섬네일 사용</span>
+                    </label>
+                    <label class="checkboxContainer">
+                        <input is="emby-checkbox" type="checkbox" name="EnableTypeFilter" />
+                        <span>유형 필터 사용</span>
+                    </label>
+                    <label class="checkboxContainer">
+                        <input is="emby-checkbox" type="checkbox" name="EnableListFileNames" />
+                        <span>목록 파일명 표시</span>
+                    </label>
+                    <label class="checkboxContainer">
+                        <input is="emby-checkbox" type="checkbox" name="EnableViewerFileNames" />
+                        <span>뷰어 파일명 표시</span>
+                    </label>
+                    <label class="checkboxContainer">
+                        <input is="emby-checkbox" type="checkbox" name="EnableViewerVideoPlayback" />
+                        <span>뷰어 비디오 재생</span>
+                    </label>
+                    <button is="emby-button" type="submit" class="raised button-submit block"><span>저장</span></button>
+                </form>
+            </div>
+        </div>
+        <script type="text/javascript">
+            (function () {
+                const pluginId = '12ffe9b7-8f7a-4357-b687-3f8e0b162142';
+                const page = document.querySelector('#photoViewEnhanceConfigPage');
+                const form = page.querySelector('form');
+                const checkboxes = form.querySelectorAll('input[type=checkbox]');
+
+                page.addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        checkboxes.forEach(function (checkbox) {
+                            checkbox.checked = config[checkbox.name];
+                        });
+                        Dashboard.hideLoadingMsg();
+                    }).catch(Dashboard.processErrorResponse);
+                });
+
+                form.addEventListener('submit', function (event) {
+                    event.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        checkboxes.forEach(function (checkbox) {
+                            config[checkbox.name] = checkbox.checked;
+                        });
+                        return ApiClient.updatePluginConfiguration(pluginId, config);
+                    }).then(Dashboard.processPluginConfigurationUpdateResult).catch(Dashboard.processErrorResponse);
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

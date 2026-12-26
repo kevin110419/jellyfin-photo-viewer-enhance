@@ -9,7 +9,7 @@
 | 단계 | 내용 | 기능 | 선행 단계 | 상태 |
 |---|---|---|---|---|
 | 0 | 시험 환경과 기준값 | 공통 | 없음 | 완료 |
-| 1 | 플러그인 골격과 설정 | R7 | 0 | 대기 |
+| 1 | 플러그인 골격과 설정 | R7 | 0 | 완료 |
 | 2 | 정지 섬네일 | R2, R3 | 1 | 대기 |
 | 3 | 스크립트 주입 | R6 | 1 | 대기 |
 | 4 | 파일명 표시 | R4, R5 | 3 | 대기 |
@@ -76,6 +76,17 @@ jellyfin-photo-viewer-enhance/
 - A6: 첫 프레임이 단색인 애니메이션 파일 포함
 
 ## 1단계. 플러그인 골격과 설정
+
+- 결과: 완료 조건을 0단계 시험 서버에서 모두 확인
+- GUID: `12ffe9b7-8f7a-4357-b687-3f8e0b162142`
+
+| 순서 | 명령(저장소 최상위 폴더에서 실행) | 내용 |
+|---|---|---|
+| 1 | `docker run --rm -v "$PWD:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet build Jellyfin.Plugin.PhotoViewEnhance -c Release` | 빌드 |
+| 2 | `docker exec photo-view-enhance-test mkdir -p /config/plugins/PhotoViewEnhance` | 플러그인 폴더 생성 |
+| 3 | `docker cp Jellyfin.Plugin.PhotoViewEnhance/bin/Release/net10.0/Jellyfin.Plugin.PhotoViewEnhance.dll photo-view-enhance-test:/config/plugins/PhotoViewEnhance/` | DLL 복사 |
+| 4 | `docker restart photo-view-enhance-test` | 플러그인 적용 |
+| 5 | `node testenv/check_settings.js` | 플러그인 상태, 설정 저장, 재시작 후 값 유지 확인 |
 
 **선행 조건**
 - 0단계 완료
