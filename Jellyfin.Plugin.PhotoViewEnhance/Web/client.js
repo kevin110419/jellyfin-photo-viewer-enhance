@@ -81,7 +81,187 @@
         }
     }
 
+    // 유형 필터
+    const TYPES = { '': '전체', Photo: '사진만', Video: '비디오만' };
+    const selected = new Map(); // 라이브러리 id별 선택값. 없으면 전체
+    const libraries = new Map(); // 폴더 id별 사진 라이브러리 id. 사진 라이브러리가 아니면 undefined
+    const lists = new WeakMap(); // 목록 요소별로 마지막에 요청한 유형과 첫 페이지의 위치
+    const typeOf = (library) => selected.get(library) ?? '';
+    const includeTypes = (type) => `Folder,PhotoAlbum,${type}`;
+
+    // 필터를 적용할 수 있는 화면의 폴더. 유형이 이미 정해진 화면은 제외
+    function currentFolder() {
+        const [path, query] = location.hash.split('?');
+        const params = new URLSearchParams(query);
+        if (path === '#/homevideos') {
+            const id = params.get('topParentId');
+            // 주소에 탭이 없으면 사용자가 정한 기본 탭 표시
+            const landing = localStorage.getItem(`${ApiClient.getCurrentUserId()}-landing-${id}`) ?? 'folders';
+            return (params.get('tab') ?? (landing === 'folders' ? '0' : '')) === '0' ? { id, isTop: true } : undefined;
+        }
+        return path === '#/list' && params.has('parentId')
+            && !['type', 'genreId', 'musicGenreId', 'studioId', 'personId'].some((name) => params.has(name))
+            ? { id: params.get('parentId'), isTop: false } : undefined;
+    }
+
+    async function findLibrary(id) {
+        try {
+            const parents = await Promise.all([ApiClient.getItem(ApiClient.getCurrentUserId(), id), ApiClient.getAncestorItems(id)]);
+            return parents.flat().find((item) => item.CollectionType === 'homevideos')?.Id;
+        } catch (error) {
+            libraries.delete(id); // 다음에 화면이 바뀔 때 다시 조회
+            console.error('[PhotoViewEnhance] 라이브러리 조회 실패', error);
+            return undefined;
+        }
+    }
+
+    function libraryOf({ id, isTop }) {
+        if (!libraries.has(id)) {
+            libraries.set(id, isTop ? Promise.resolve(id) : findLibrary(id));
+        }
+        return libraries.get(id);
+    }
+
+    const listElement = (id) => document.querySelector(`.page:not(.hide) .itemsContainer[data-parentid="${id}"]`);
+
+    // 목록과 뷰어의 요청 주소에 선택한 유형 추가
+    async function filterRequest(address, folder) {
+        const type = typeOf(await libraryOf(folder));
+        const url = new URL(address, location.href);
+        const params = url.searchParams;
+        const element = params.has('MediaTypes') ? null : listElement(folder.id);
+        if (element) {
+            // 현재 페이지 번호는 Jellyfin 내부에 있어 바꿀 수 없으므로, 필터를 바꾼 시점의 위치를 첫 페이지로 계산
+            const [start, limit] = [Number(params.get('StartIndex')), params.get('Limit')];
+            const list = lists.get(element) ?? { type: '', first: 0 };
+            if (list.type !== type) {
+                lists.set(element, Object.assign(list, { type, first: start, limit }));
+            } else if (start < list.first && limit === list.limit) {
+                list.first = 0; // 알파벳을 선택하면 Jellyfin이 0부터 다시 시작
+            }
+            params.set('StartIndex', Math.max(0, start - list.first));
+        }
+        if (type) {
+            params.set('IncludeItemTypes', includeTypes(type));
+            // 지정하지 않으면 서버가 라이브러리 최상위에서는 하위 폴더까지 모두 검색
+            params.set('Recursive', false);
+        }
+        return url.href;
+    }
+
+    // 폴더 안 목록과 뷰어의 요청
+    function isFiltered(address, folder) {
+        const { pathname, searchParams: params } = new URL(address, location.href);
+        if (!/\/Items$/i.test(pathname) || params.has('IncludeItemTypes')) {
+            return false;
+        }
+        // 최상위 폴더에 있는 사진의 ParentId는 라이브러리 id가 아니므로 뷰어의 요청은 ParentId를 비교하지 않음
+        return params.get('MediaTypes') === 'Photo,Video'
+            || (!params.has('MediaTypes') && !params.has('Recursive') && !folder.isTop && params.get('ParentId') === folder.id);
+    }
+
+    function interceptRequests() {
+        const { fetch } = window;
+        window.fetch = (input, init) => {
+            const folder = selected.size && typeof input === 'string' ? currentFolder() : undefined;
+            return folder && isFiltered(input, folder)
+                ? filterRequest(input, folder).then((address) => fetch(address, init)) : fetch(input, init);
+        };
+        // Modern 최상위 목록의 요청. 사진 라이브러리의 폴더 탭만 유형 4개를 함께 지정
+        const { open } = XMLHttpRequest.prototype;
+        XMLHttpRequest.prototype.open = function (method, address, ...rest) {
+            const url = new URL(address, location.href);
+            const type = typeOf(url.searchParams.get('parentId'));
+            if (type && /\/Items$/i.test(url.pathname)
+                && url.searchParams.getAll('includeItemTypes').join().split(',').sort().join() === 'Folder,Photo,PhotoAlbum,Video') {
+                url.searchParams.set('includeItemTypes', includeTypes(type));
+                return open.call(this, method, url.href, ...rest);
+            }
+            return open.call(this, method, address, ...rest);
+        };
+    }
+
+    // Modern 최상위 목록은 이 보기 설정이 바뀌면 다시 요청하고, 응답도 설정값별로 보관.
+    // 매번 새 값을 넣어 다른 유형이나 다른 탭에서 보관한 응답이 표시되지 않게 함
+    function renewTopList(library, changes) {
+        const key = `folders - ${library}`;
+        const view = JSON.parse(localStorage.getItem(key)) ?? {
+            // Jellyfin의 기본값. 사용자가 보기 설정을 바꾼 적이 없으면 저장된 값이 없음
+            ShowTitle: true, ShowYear: true, ViewMode: 'grid', ImageType: 'Primary', CardLayout: false,
+            SortBy: ['SortName'], SortOrder: 'Ascending', StartIndex: 0
+        };
+        localStorage.setItem(key, JSON.stringify({ ...view, ...changes, PhotoViewEnhance: Math.random() }));
+        window.dispatchEvent(new StorageEvent('local-storage', { key }));
+    }
+
+    const bar = document.createElement('div');
+    bar.className = 'photoViewEnhanceFilter';
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', '유형 필터');
+    bar.innerHTML = Object.entries(TYPES).map(([type, label]) =>
+        `<button is="emby-button" type="button" class="button-flat" data-type="${type}">${label}</button>`).join('');
+    bar.addEventListener('click', async ({ target }) => {
+        const type = target.closest('button')?.dataset.type;
+        const folder = currentFolder();
+        const library = folder && await libraryOf(folder);
+        if (type === undefined || !library || type === typeOf(library)) {
+            return;
+        }
+        selected.set(library, type);
+        showFilter();
+        renewTopList(library, { StartIndex: 0 });
+        listElement(folder.id)?.refreshItems?.();
+    });
+
+    // 현재 화면의 도구 모음에 필터 버튼을 표시. 사진 라이브러리가 아니면 제거
+    async function showFilter() {
+        const folder = currentFolder();
+        const library = folder && await libraryOf(folder);
+        if (folder?.id !== currentFolder()?.id) {
+            return; // 조회하는 동안 다른 화면으로 이동
+        }
+        // React는 자신이 만든 요소만 추가하고 제거하므로 도구 모음의 끝에 추가하면 충돌하지 않음
+        const toolbar = !library ? null : folder.isTop
+            ? document.querySelector('[aria-controls=library-view-menu]')?.closest('.MuiToolbar-root')
+            : document.querySelector('.page:not(.hide) .itemsViewSettingsContainer');
+        if (!toolbar) {
+            bar.remove();
+            return;
+        }
+        if (bar.parentNode !== toolbar) {
+            toolbar.append(bar);
+        }
+        bar.querySelectorAll('button').forEach((button) =>
+            button.setAttribute('aria-pressed', button.dataset.type === typeOf(library)));
+        // 목록이 그려지기 전에는 Jellyfin이 보기 설정의 변경을 받지 못함
+        if (folder.isTop && !selected.has(library) && document.querySelector('.page:not(.hide) .itemsContainer')) {
+            selected.set(library, '');
+            // 페이지를 다시 불러오면 선택값은 전체로 돌아가지만, 필터를 적용한 응답은 브라우저에 남아 있음
+            if (localStorage.getItem(`folders - ${library}`)?.includes('PhotoViewEnhance')) {
+                renewTopList(library);
+            }
+        }
+    }
+
+    // 뒤로 가기로 다시 표시한 목록은 이전 내용을 그대로 사용하므로, 그동안 필터가 바뀌었으면 갱신
+    async function refreshRestored({ detail }) {
+        const folder = detail?.isRestored ? currentFolder() : undefined;
+        const element = folder && listElement(folder.id);
+        if (element && (lists.get(element)?.type ?? '') !== typeOf(await libraryOf(folder))) {
+            element.needsRefresh = true; // Jellyfin이 화면을 다시 시작할 때 확인하는 값
+        }
+    }
+
+    if (settings.EnableTypeFilter) {
+        interceptRequests();
+        document.addEventListener('viewshow', refreshRestored);
+        document.addEventListener('photoviewenhance:pagechange', showFilter);
+    }
+
     function update() {
+        if (settings.EnableTypeFilter) {
+            showFilter();
+        }
         const cards = settings.EnableListFileNames
             ? [...document.querySelectorAll('.card[data-mediatype=Photo], .listItem[data-mediatype=Photo]')] : [];
         const viewers = settings.EnableViewerFileNames ? [...document.querySelectorAll('.slideshowDialog')] : [];
@@ -123,6 +303,17 @@
             margin-inline-end: 1em; /* 안쪽 여백에 기존 제목이 보이지 않게 함 */
             text-decoration: inherit;
             vertical-align: bottom;
+        }
+        .photoViewEnhanceFilter {
+            display: flex;
+        }
+        .photoViewEnhanceFilter > button {
+            margin: 0;
+        }
+        .photoViewEnhanceFilter > [aria-pressed=true] {
+            text-decoration: underline;
+            text-decoration-thickness: 2px;
+            text-underline-offset: 0.4em;
         }
         .photoViewEnhanceName {
             position: absolute;

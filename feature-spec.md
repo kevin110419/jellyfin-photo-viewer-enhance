@@ -4,12 +4,13 @@
 - 대상: Jellyfin Server / Web client 12.4.0, `net10.0`
 - 근거: 개발용 참조 문서 `REFERENCE.md`(이하 REF, 저장소에 미포함), `jellyfin/jellyfin`·`jellyfin/jellyfin-web`의 `v12.4` tag
 - 작업 순서: [masterplan.md](masterplan.md)
-- 시험 기록: [testenv/baseline.md](testenv/baseline.md)(플러그인 없는 상태), [testenv/stage2.md](testenv/stage2.md)(R2, R3), [testenv/stage3.md](testenv/stage3.md)(R6), [testenv/stage4.md](testenv/stage4.md)(R4, R5)
+- 시험 기록: [testenv/baseline.md](testenv/baseline.md)(플러그인 없는 상태), [testenv/stage2.md](testenv/stage2.md)(R2, R3), [testenv/stage3.md](testenv/stage3.md)(R6), [testenv/stage4.md](testenv/stage4.md)(R4, R5), [testenv/stage5.md](testenv/stage5.md)(R1)
 - 변경 이력
   - 2026-12-25: 사용자 결정으로 A1(뷰어의 비디오 재생)을 `추가`에서 `필수`로 변경, ID를 R8로 교체. 나머지 ID는 유지하며 A1은 재사용하지 않음
   - 2026-12-26: 0~2단계의 확인 결과 반영. R1의 요청 변경 방식, R2·R3의 구현 결과, 7장의 제약 추가
   - 2026-12-26: 3단계의 확인 결과 반영. R6의 구현 결과, R7의 설정 적용 시점 추가
   - 2026-12-26: 4단계의 확인 결과 반영. R4, R5의 구현 결과 추가
+  - 2026-12-26: 5단계의 확인 결과 반영. R1의 구현 결과 추가
 
 확인 수준 표기:
 
@@ -79,6 +80,10 @@ Jellyfin의 사진 라이브러리에서 다음 세 가지 문제를 해결하�
 | 비디오만 | `Folder,PhotoAlbum,Video` |
 
 - Modern 최상위 목록의 요청에는 `Folder`, `Photo`, `PhotoAlbum`, `Video`가 이미 지정되어 있으므로 기존 값을 교체. 그 외 목록과 뷰어의 요청에는 값이 없으므로 추가 [서버]
+- 하위 폴더까지 검색하지 않도록 추가하는 요청에는 `Recursive=false`를 함께 지정 [서버]
+- 선택값은 라이브러리별로 적용. 페이지를 다시 불러오면 전체로 초기화
+- Modern의 사진, 사진 앨범, 비디오 탭은 유형이 이미 정해져 있으므로 제외
+- "모두 재생"과 "셔플"은 Jellyfin의 기존 동작 유지
 - 수용 기준
   - 사진과 비디오가 섞인 폴더에서 세 선택지의 결과가 각각 일치
   - 페이지를 넘겨도 필터 유지, 전체 개수가 필터 결과와 일치

@@ -69,6 +69,10 @@ def main():
     photo(mixed / '사진 03.jpg', 'royalblue')
     photo(mixed / '하위 폴더' / '사진 04.jpg', 'darkorange')
 
+    # 라이브러리 최상위에 바로 있는 파일. 상위 폴더의 id가 라이브러리 id와 다름
+    photo(ROOT / '최상위 사진 1.jpg', 'chocolate')
+    photo(ROOT / '최상위 사진 2.jpg', 'steelblue')
+
     only = ROOT / '사진만'
     exif = Image.Exif()
     exif[0x0112] = 6  # Orientation: 시계 방향 90도 회전해 표시
@@ -94,6 +98,7 @@ def main():
         (video, mixed / '비디오 02.mp4', 90),
         (video, mixed / '하위 폴더' / '비디오 03.mp4', 180),
         (video, missing / 'IMG_1.mp4', 270),
+        (video, ROOT / '최상위 비디오.mp4', 45),
     ]
     for kind in ('webp', 'gif'):
         for number in range(1, ANIMATED_COUNT + 1):
