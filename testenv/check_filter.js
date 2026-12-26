@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { SERVER, CONTAINER, openBrowser, openAlbum } = require('./measure_browser.js');
+const { SERVER, CONTAINER, openBrowser, openAlbum, call, login } = require('./measure_browser.js');
 
 const [OUTPUT] = process.argv.slice(2);
 const CORNER = { position: { x: 20, y: 20 } }; // 카드 가운데에는 재생 버튼이 있으므로 모서리를 클릭
@@ -335,20 +335,6 @@ async function checkLookupFailure() {
 // 영화, TV, 음악 라이브러리에서 script가 있을 때와 없을 때의 요청 비교
 const OTHERS = [['영화 시험', 'movies'], ['TV 시험', 'tvshows'], ['음악 시험', 'music']];
 
-async function call(token, method, address, body) {
-    const response = await fetch(SERVER + address, { method, body: body && JSON.stringify(body), headers: {
-        'Content-Type': 'application/json',
-        Authorization: `MediaBrowser Client="testenv", Device="testenv", DeviceId="check-filter", Version="1"${token ? `, Token="${token}"` : ''}`
-    } });
-    assert.ok(response.ok, `${method} ${address}: ${response.status}`);
-    const text = await response.text();
-    return text ? JSON.parse(text) : undefined;
-}
-
-async function login() {
-    return (await call('', 'POST', '/Users/AuthenticateByName', { Username: 'admin', Pw: 'test' })).AccessToken;
-}
-
 async function addLibraries(token) {
     execFileSync('docker', ['exec', CONTAINER, 'sh', '-c', `
         mkdir -p '/tmp/filter/movies/영화 (2020)' '/tmp/filter/tvshows/드라마/Season 01' '/tmp/filter/music/가수/앨범' &&
@@ -444,7 +430,7 @@ async function main() {
     }
     await Promise.all(['modern', 'desktop-legacy', 'tv'].map(checkLayout));
     await Promise.all([checkPaging('modern'), checkPaging('desktop-legacy'), checkTabs(), checkDisabled(), checkLookupFailure()]);
-    const token = await login();
+    const token = (await login()).AccessToken;
     try {
         await addLibraries(token);
         await Promise.all(['modern', 'desktop-legacy'].map(checkOthers));

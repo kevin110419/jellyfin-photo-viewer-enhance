@@ -4,13 +4,14 @@
 - 대상: Jellyfin Server / Web client 12.4.0, `net10.0`
 - 근거: 개발용 참조 문서 `REFERENCE.md`(이하 REF, 저장소에 미포함), `jellyfin/jellyfin`·`jellyfin/jellyfin-web`의 `v12.4` tag
 - 작업 순서: [masterplan.md](masterplan.md)
-- 시험 기록: [testenv/baseline.md](testenv/baseline.md)(플러그인 없는 상태), [testenv/stage2.md](testenv/stage2.md)(R2, R3), [testenv/stage3.md](testenv/stage3.md)(R6), [testenv/stage4.md](testenv/stage4.md)(R4, R5), [testenv/stage5.md](testenv/stage5.md)(R1)
+- 시험 기록: [testenv/baseline.md](testenv/baseline.md)(플러그인 없는 상태), [testenv/stage2.md](testenv/stage2.md)(R2, R3), [testenv/stage3.md](testenv/stage3.md)(R6), [testenv/stage4.md](testenv/stage4.md)(R4, R5), [testenv/stage5.md](testenv/stage5.md)(R1), [testenv/stage6.md](testenv/stage6.md)(R8)
 - 변경 이력
   - 2026-12-25: 사용자 결정으로 A1(뷰어의 비디오 재생)을 `추가`에서 `필수`로 변경, ID를 R8로 교체. 나머지 ID는 유지하며 A1은 재사용하지 않음
   - 2026-12-26: 0~2단계의 확인 결과 반영. R1의 요청 변경 방식, R2·R3의 구현 결과, 7장의 제약 추가
   - 2026-12-26: 3단계의 확인 결과 반영. R6의 구현 결과, R7의 설정 적용 시점 추가
   - 2026-12-26: 4단계의 확인 결과 반영. R4, R5의 구현 결과 추가
   - 2026-12-26: 5단계의 확인 결과 반영. R1의 구현 결과 추가
+  - 2026-12-26: 6단계의 확인 결과 반영. R8의 구현 결과 추가
 
 확인 수준 표기:
 
@@ -195,7 +196,9 @@ Jellyfin의 사진 라이브러리에서 다음 세 가지 문제를 해결하�
 - 비디오 슬라이드에만 재생 버튼 표시
 - 재생 버튼을 누르면 뷰어를 닫고 Jellyfin의 기본 비디오 플레이어로 재생
   - 뷰어 안에 별도 플레이어를 만들지 않는 이유: 트랜스코딩, 자막, 재생 기록을 다시 구현하지 않기 위함
-- 재생이 끝나거나 중단되면 뷰어를 열었던 목록으로 복귀
+- 재생이 끝나거나 중단되면 뷰어를 열었던 목록으로 복귀 [서버]
+- 비디오 슬라이드로 이동하면 버튼이 선택된 상태가 되어 키보드와 리모컨의 Enter로 바로 재생. TV layout의 뷰어에는 다른 버튼이 없기 때문 [서버]
+- 항상 처음부터 재생. 이어 보기 위치는 사용하지 않음
 - 수용 기준
   - 비디오 슬라이드에만 버튼이 표시되고, 사진으로 이동하면 사라짐
   - 마우스, 터치, 키보드로 재생 시작 가능

@@ -14,7 +14,7 @@
     // 설정값을 읽는 동안 이미 표시된 화면 처리
     notify();
 
-    // 파일명 표시
+    // 아이템 조회와 파일명 표시
     const NAME = 'data-photoviewenhance-name';
     const items = new Map(); // 조회한 아이템. 조회 중이거나 응답에 없는 id의 값은 undefined
 
@@ -36,7 +36,7 @@
         } catch (error) {
             // 다음에 화면이 바뀔 때 다시 조회
             ids.forEach((id) => items.delete(id));
-            console.error('[PhotoViewEnhance] 파일명 조회 실패', error);
+            console.error('[PhotoViewEnhance] 아이템 조회 실패', error);
             return;
         }
         update();
@@ -65,19 +65,71 @@
         }
     }
 
-    function showInViewer(viewer) {
+    function showNameInViewer(viewer) {
         let label = viewer.querySelector('.photoViewEnhanceName');
         if (!label) {
             label = document.createElement('div');
             label.className = 'photoViewEnhanceName';
             viewer.append(label);
-            // 슬라이드 이동은 class만 바뀌므로 뷰어에서만 추가로 감지
-            observer.observe(viewer, { subtree: true, attributeFilter: ['class'] });
         }
         const name = fileName(viewer.querySelector('.swiper-slide-active')?.dataset.itemid) ?? '';
         // 같은 값도 다시 쓰면 변경으로 감지되어 처리가 반복됨
         if (label.textContent !== name) {
             label.textContent = name;
+        }
+    }
+
+    // 뷰어의 비디오 재생
+    // playbackManager는 공개되지 않으므로, 목록의 클릭 처리에 임시 재생 요소를 전달해 Jellyfin의 재생 기능 호출.
+    // 서버를 통한 재생 명령(Sessions/{id}/Playing)은 같은 브라우저의 다른 탭에 전달될 수 있어 사용하지 않음
+    function play({ Id, ServerId, Type, MediaType }) {
+        const target = document.createElement('div');
+        target.className = 'itemAction';
+        Object.assign(target.dataset, { action: 'play', id: Id, serverid: ServerId, type: Type, mediatype: MediaType });
+        document.querySelector('.page:not(.hide) .itemsContainer').append(target);
+        target.click();
+        target.remove();
+    }
+
+    // 비디오 슬라이드마다 버튼 추가. 슬라이드 밖에 두면 Swiper가 버튼 위에서 시작한 swipe를 처리하지 않음
+    function addPlayButton(viewer, slide) {
+        slide.insertAdjacentHTML('beforeend', `<button is="emby-button" type="button" class="photoViewEnhancePlay fab"
+            title="비디오 재생" aria-label="비디오 재생"><span class="material-icons play_arrow" aria-hidden="true"></span></button>`);
+        const button = slide.lastElementChild;
+        // 닫히는 중에 누르면 주소를 한 번 더 되돌려 목록보다 이전 화면으로 이동
+        viewer.addEventListener('closing', () => { button.disabled = true; });
+        button.addEventListener('click', (event) => {
+            if (event.defaultPrevented) {
+                return; // swipe가 버튼 위에서 끝남
+            }
+            button.disabled = true; // closing은 history.back()보다 늦게 발생하므로 두 번 클릭은 여기서 차단
+            // 닫을 때 주소를 되돌리므로 완전히 닫힌 뒤에 재생
+            viewer.addEventListener('close', () => play(items.get(slide.dataset.itemid)), { once: true });
+            history.back();
+        });
+    }
+
+    function showPlayButtons(viewer) {
+        viewer.querySelectorAll('.swiper-slide').forEach((slide) => {
+            if (items.get(slide.dataset.itemid)?.MediaType === 'Video' && !slide.querySelector('.photoViewEnhancePlay')) {
+                addPlayButton(viewer, slide);
+            }
+        });
+        // 키보드와 리모컨은 Enter로 바로 재생. 사용 중인 뷰어 버튼의 focus는 유지
+        const focused = viewer.querySelector(':focus');
+        if (!focused || focused.matches('.photoViewEnhancePlay')) {
+            viewer.querySelector('.swiper-slide-active .photoViewEnhancePlay')?.focus({ preventScroll: true });
+        }
+    }
+
+    function showInViewer(viewer) {
+        // 슬라이드 이동은 class만 바뀌므로 뷰어에서만 추가로 감지. 같은 요소를 반복해서 지정해도 한 번만 등록됨
+        observer.observe(viewer, { subtree: true, attributeFilter: ['class'] });
+        if (settings.EnableViewerFileNames) {
+            showNameInViewer(viewer);
+        }
+        if (settings.EnableViewerVideoPlayback) {
+            showPlayButtons(viewer);
         }
     }
 
@@ -264,7 +316,8 @@
         }
         const cards = settings.EnableListFileNames
             ? [...document.querySelectorAll('.card[data-mediatype=Photo], .listItem[data-mediatype=Photo]')] : [];
-        const viewers = settings.EnableViewerFileNames ? [...document.querySelectorAll('.slideshowDialog')] : [];
+        const viewers = settings.EnableViewerFileNames || settings.EnableViewerVideoPlayback
+            ? [...document.querySelectorAll('.slideshowDialog')] : [];
         cards.forEach(showInCard);
         viewers.forEach(showInViewer);
 
@@ -334,6 +387,34 @@
         }
         .photoViewEnhanceName:empty {
             display: none;
+        }
+        .photoViewEnhancePlay {
+            position: absolute;
+            /* inset은 Chrome 87부터 지원 */
+            top: 0;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 2; /* 슬라이드의 이미지보다 위 */
+            width: max-content;
+            height: max-content;
+            margin: auto;
+            padding: 0;
+            background: rgba(0, 0, 0, 0.6);
+            color: #fff;
+            font-size: 2.5em;
+            transition-property: transform; /* visibility가 늦게 바뀌면 focus를 받지 못함 */
+        }
+        /* 선택된 버튼에서 직접 시작한 swipe는 Swiper가 무시하므로 안쪽 요소가 버튼 전체를 차지 */
+        .photoViewEnhancePlay > .material-icons {
+            padding: 0.4em;
+        }
+        .swiper-slide:not(.swiper-slide-active) > .photoViewEnhancePlay {
+            visibility: hidden;
+        }
+        /* TV layout에서 뷰어 전체를 덮는 빈 요소. 포인터로 버튼을 누를 수 있게 함 */
+        .slideshowDialog:has(.photoViewEnhancePlay) > .slideshowImage {
+            pointer-events: none;
         }`;
     document.head.append(style);
     const observer = new MutationObserver(update);

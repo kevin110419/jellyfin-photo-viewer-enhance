@@ -45,6 +45,21 @@ async function openBrowser(layout, user, deviceScaleFactor) {
     return { context, page, albums, close };
 }
 
+// 브라우저 없이 서버 API 호출. 로그인 전에는 token에 빈 문자열 전달
+async function call(token, method, address, body) {
+    const response = await fetch(SERVER + address, { method, body: body && JSON.stringify(body), headers: {
+        'Content-Type': 'application/json',
+        Authorization: `MediaBrowser Client="testenv", Device="testenv", DeviceId="testenv-check", Version="1"${token ? `, Token="${token}"` : ''}`
+    } });
+    if (!response.ok) {
+        throw new Error(`${method} ${address}: ${response.status}`);
+    }
+    const text = await response.text();
+    return text ? JSON.parse(text) : undefined;
+}
+
+const login = () => call('', 'POST', '/Users/AuthenticateByName', { Username: 'admin', Pw: PASSWORD });
+
 async function openAlbum(page, url) {
     await page.goto(`${SERVER}/web/${url}`);
     await page.locator('.card[data-type]:visible').first().waitFor();
@@ -193,4 +208,4 @@ if (require.main === module) {
     main();
 }
 
-module.exports = { SERVER, CONTAINER, openBrowser, openAlbum, isAnimated };
+module.exports = { SERVER, CONTAINER, openBrowser, openAlbum, isAnimated, call, login };
