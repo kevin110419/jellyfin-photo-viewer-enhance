@@ -5,9 +5,26 @@ const assert = require('node:assert/strict');
 const { openBrowser, openAlbum, isAnimated } = require('./measure_browser.js');
 
 const PLUGIN_ID = '12ffe9b7-8f7a-4357-b687-3f8e0b162142';
+const SIZE_OPTIONS = ['width', 'height', 'maxWidth', 'maxHeight', 'fillWidth', 'fillHeight'];
+
+// GIF 하나를 크기 옵션별로 요청해 응답 형식 확인. 원본이 그대로 전송되면 image/gif
+async function checkSizeOptions(page) {
+    const types = await page.evaluate(async (options) => {
+        const { Items } = await ApiClient.getItems(ApiClient.getCurrentUserId(),
+            { Recursive: true, IncludeItemTypes: 'Photo', Fields: 'Path' });
+        const { Id } = Items.find((item) => item.Path.endsWith('/gif 01.gif'));
+        const responses = await Promise.all(options.map((option) => fetch(
+            ApiClient.getUrl(`Items/${Id}/Images/Primary`, { [option]: 100 }),
+            { headers: { Accept: 'image/webp' }, cache: 'no-store' })));
+        return responses.map((response) => response.headers.get('Content-Type'));
+    }, SIZE_OPTIONS);
+    assert.deepEqual(Object.fromEntries(SIZE_OPTIONS.map((option, index) => [option, types[index]])),
+        Object.fromEntries(SIZE_OPTIONS.map((option) => [option, 'image/webp'])));
+}
 
 async function main() {
-    const { page, albums, close } = await openBrowser('modern', 'admin', 1);
+    // page는 설정 변경에만 사용. 목록을 여는 중에 실패해도 설정을 복원할 수 있도록 목록은 새 탭에서 확인
+    const { context, page, albums, close } = await openBrowser('modern', 'admin', 1);
     const setEnabled = (enabled) => page.evaluate(async ([id, value]) => {
         const config = await ApiClient.getPluginConfiguration(id);
         await ApiClient.updatePluginConfiguration(id, { ...config, EnableStillThumbnails: value });
@@ -18,15 +35,18 @@ async function main() {
     try {
         for (const enabled of [false, true, false]) {
             await setEnabled(enabled);
-            // 이전 화면의 이미지를 보지 않도록 빈 페이지를 거쳐 전체를 다시 불러옴
-            await page.goto('about:blank');
-            await openAlbum(page, albums['움짤']);
-            assert.equal(await isAnimated(page), !enabled);
+            const tab = await context.newPage();
+            await openAlbum(tab, albums['움짤']);
+            assert.equal(await isAnimated(tab), !enabled);
+            await tab.close();
             console.log(`설정 ${enabled ? '켜짐: 정지' : '꺼짐: 애니메이션'}`);
+            if (enabled) {
+                await checkSizeOptions(page);
+                console.log('크기 옵션 6개 모두 정지 이미지');
+            }
         }
     } finally {
-        await setEnabled(original);
-        await close();
+        await setEnabled(original).finally(close);
     }
 }
 

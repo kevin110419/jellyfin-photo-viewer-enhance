@@ -12,7 +12,7 @@
 |---|---|
 | `docker run --rm -v "$PWD:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet test Jellyfin.Plugin.PhotoViewEnhance.Tests` | 단위 시험 20건. 저장소 최상위 폴더에서 실행 |
 | `python3 check_images.py results/baseline/images.csv results/stage2/images.csv` | 설치 전후의 이미지 응답 비교. `testenv` 폴더에서 실행 |
-| `node check_still.js` | 설정 전환과 브라우저 cache 확인. `testenv` 폴더에서 실행 |
+| `node check_still.js` | 설정 전환, 브라우저 cache, 크기 옵션 6개 확인. `testenv` 폴더에서 실행 |
 
 측정 명령은 [baseline.md](baseline.md) 1장과 동일.
 
