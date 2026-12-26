@@ -127,8 +127,8 @@ jellyfin-photo-viewer-enhance/
   - 원본을 `FileShare.Read`의 `Stream`으로 열고 `SKCodecOptions(0)`으로 decode
   - 회전 정보가 있으면 추출할 때 적용. 추출 파일에는 회전 정보가 남지 않기 때문
   - 보관 파일명은 원본 경로와 수정 시각의 hash. 한글 경로가 ASCII로 바뀌므로 `skia_*` 임시 파일도 발생하지 않음
-  - 임시 이름으로 쓴 뒤 `File.Move`로 교체
-- `StillImageProcessor.GetImageCacheTag()`: 대상 확장자의 tag에 버전 값 추가
+  - 임시 이름으로 쓴 뒤 `File.Move`로 이름 변경. 다른 요청이 먼저 저장했으면 그 파일을 사용
+- `StillImageProcessor.GetImageCacheTag()`: 대상 확장자의 tag에 버전 값 추가. 챕터 이미지와 사용자 프로필 이미지는 제외
 
 **완료 조건**
 - 단위 시험: animation flag 판별, 정지 GIF, 손상 파일, 한글 경로, 회전
@@ -175,7 +175,8 @@ jellyfin-photo-viewer-enhance/
 
 **진입점**
 - 목록: `data-mediatype="Photo"`인 카드의 `data-id` 수집
-  - Legacy 목록은 `data-id`와 `data-mediatype` 확인 [소스]. Modern 목록은 이 단계에서 확인 [미검증]
+  - 세 layout의 최상위 목록과 폴더 안 목록 모두에 `data-id`와 `data-mediatype` 존재 [서버]
+  - 전체 경로가 든 `data-path`도 존재하지만 Modern 최상위 목록에는 없으므로 아래의 파일명 조회 필요 [서버]
 - 뷰어: `.slideshowDialog` 안의 `.swiper-slide-active`에서 `data-itemid` 획득
 - 파일명 조회: 여러 id를 묶어 `Items?Ids=...&Fields=Path` 한 번으로 요청
   - 경로 구분자는 `/`와 `\` 모두 처리. 서버 OS에 따라 다르기 때문
@@ -196,13 +197,15 @@ jellyfin-photo-viewer-enhance/
 
 **선행 조건**
 - 3단계 완료
-- 다음 두 가정을 단계 시작 시 확인
-  - 요청 변경: Modern은 axios, Legacy는 `ApiClient`를 사용. 각 경로가 `XMLHttpRequest`와 `fetch` 중 무엇을 쓰는지 확인 [미검증]
+- 요청 방식: Modern 최상위 목록만 `XMLHttpRequest`, 폴더 안 목록과 뷰어는 세 layout 모두 `fetch` 사용 [서버]
+- 다음 가정을 단계 시작 시 확인
   - 목록 갱신: Legacy는 `itemsContainer.refreshItems()` 사용 가능 [소스]. Modern의 갱신 방법은 확인 필요 [미검증]
 
 **진입점**
 - 필터 버튼: 사진 라이브러리 목록 상단에 추가
-- 요청 변경: 목록 조회와 뷰어 목록 조회에만 `IncludeItemTypes` 추가
+- 요청 변경: 목록 조회와 뷰어 목록 조회에만 `IncludeItemTypes` 지정
+  - Modern 최상위 목록은 이미 지정된 유형 4개를 교체, 그 외에는 추가 [서버]
+  - 뷰어의 요청에 포함된 `MediaTypes=Photo,Video`와 함께 지정하면 선택한 유형만 응답 [서버]
   - 판별 기준: 현재 화면이 사진 라이브러리이고, 요청의 `ParentId`가 현재 폴더와 일치
   - 최상위 Photos·Videos 탭처럼 이미 유형을 하나로 지정한 요청은 제외
 - 필터 변경 시 첫 페이지로 이동. 결과 수가 줄어 현재 페이지가 없어질 수 있기 때문
@@ -223,6 +226,7 @@ jellyfin-photo-viewer-enhance/
 **선행 조건**
 - 4단계 완료: 뷰어의 현재 슬라이드 감지와 아이템 정보 조회를 그대로 사용
 - 5단계 완료: 필터에 따라 뷰어에 비디오가 포함되는지가 결정됨
+- TV layout의 뷰어에는 버튼이 없음 [서버]. 재생 버튼을 리모컨으로 선택하는 방법을 단계 시작 시 결정
 - 재생 시작 방법을 단계 시작 시 확인 [미검증]. `playbackManager`는 전역으로 공개되지 않아 주입한 스크립트에서 직접 호출 불가 [소스]
   1. 우선 확인: 서버 API `POST Sessions/{sessionId}/Playing`으로 현재 브라우저 세션에 `PlayNow` 전송. 공식 API이지만 WebSocket 연결 필요
   2. 1번을 쓸 수 없는 경우: 목록의 카드 클릭 처리에 `data-action="play"` 요소를 전달. WebSocket은 불필요하지만 화면 내부 구조에 의존

@@ -22,6 +22,7 @@
 
 - 초기화: `docker compose down -v` 실행 후 2번부터 다시 진행
 - 스캔을 2회 하는 이유: 첫 스캔에서는 앨범 커버가 생성되지 않음
+- 4번은 단독으로 실행. 오류 건수를 서버 전체 로그에서 세므로, 다른 화면이 열려 있으면 그 화면의 오류도 포함됨
 
 | 사용자 | 다운로드 권한 | 비밀번호 |
 |---|---|---|
@@ -90,7 +91,7 @@ Modern layout, 빈 브라우저 cache, 3회 측정. 100%는 코어 1개 전체 �
 | 단계 | 확인 내용 |
 |---|---|
 | 4 | Modern에서도 폴더 안 목록(`#/list`)은 Legacy와 같은 카드 구조 사용. `data-id`, `data-mediatype` 존재 |
-| 4 | 폴더 안 목록의 카드에는 전체 경로가 든 `data-path`도 존재. 다운로드 권한과 무관. Modern 최상위 목록(`#/homevideos`)의 카드에는 없음 |
+| 4 | 폴더 안 목록의 카드에는 전체 경로가 든 `data-path`도 존재. 다운로드 권한과 무관. Modern 최상위 목록(`#/homevideos`)의 카드에는 `data-id`와 `data-mediatype`은 있지만 `data-path`는 없음 |
 | 5 | Modern 최상위 목록은 XHR, 폴더 안 목록과 뷰어는 세 layout 모두 `fetch`로 요청 |
 | 5 | Modern 최상위 목록의 요청에는 `includeItemTypes`가 이미 4개(`Folder`, `Photo`, `PhotoAlbum`, `Video`) 포함됨. 값을 추가하는 대신 교체 필요 |
 | 5 | 뷰어의 목록 요청에는 `MediaTypes=Photo,Video` 포함 |
