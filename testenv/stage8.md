@@ -22,3 +22,13 @@
 - 방법: 새 시험 서버에서 임시 주소의 `manifest.json`을 저장소로 등록하고 설치한 뒤 재시작
 - 결과: 카탈로그에 표시, 설치, 재시작 후 상태 Active. `check_still.js`, `check_script.js`, `check_settings.js` 통과
 - 위 1장의 수정 전 DLL로 확인. 수정한 DLL의 설치는 릴리스 후 실제 주소로 확인 예정
+
+## 3. 서버별 검증
+
+첫 실행([기록](https://github.com/kevin110419/jellyfin-photo-viewer-enhance/actions/runs/52063821531))은 Linux arm64만 통과. 단위 시험 48건과 `check_targets.js`는 세 조합 모두 통과. 실패 원인은 플러그인 외부에 있음.
+
+| 실패 | 원인 | 조치 |
+|---|---|---|
+| macOS: `check_names.js` 도중 Jellyfin 서버 종료 | Jellyfin 12.4의 결함. 연결이 닫힐 때 이미 정리된 `WebSocketController`를 사용해 `ObjectDisposedException` 발생. `async void` 함수의 예외이므로 서버가 종료됨. 서버 로그와 소스로 확인, 재현은 실패 | 없음. 플러그인에서 수정할 수 없음 |
+| Windows: `check_video.js`의 재생 횟수가 0 | Jellyfin 12.4의 결함. 재생 시작과 진행 보고가 겹치면 이전 값으로 덮어씀. 플러그인을 삭제한 서버에서 두 보고를 동시에 보내 107회 중 38회 재현 | 브라우저가 보낸 재생 시작 보고가 1건인지 확인하도록 시험 변경. 7단계의 QEMU 실패도 같은 증상 |
+| Windows: `check_script.js`의 카드 클릭 | 화면이 바뀌는 중에 홈 화면의 카드를 선택한 것으로 추정. 로그의 카드가 `data-context="home"`. 재현은 실패 | 홈 화면의 카드가 사라진 뒤 선택하도록 시험 변경 |

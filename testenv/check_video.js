@@ -163,15 +163,21 @@ async function checkLayout(layout, user, methods) {
                 await checkSwipe(page, videos);
                 await moveTo(page, videos, '비디오 02');
             }
+            let starts = 0;
+            const countStart = (request) => { starts += /\/Sessions\/Playing$/i.test(new URL(request.url()).pathname) && request.method() === 'POST' ? 1 : 0; };
+            page.on('request', countStart);
             await expectPlayback(page, id, name, () => METHODS[method](page));
             // 첫 번째는 끝까지 재생, 나머지는 중간에 중단
             if (index > 0) {
                 await page.goBack();
             }
             await expectReturn(page, list, home, name);
+            page.off('request', countStart);
+            // 서버의 PlayCount는 시작과 진행 보고가 겹치면 Jellyfin이 0으로 덮어쓰므로, 브라우저가 보낸 시작 보고의 횟수 확인
+            assert.equal(starts, 1, `${name}: 재생 시작 보고 횟수`);
             if (index === 0) {
                 const data = await readUserData(page, id);
-                assert.ok(data.Played && data.PlayCount === 1, `${name}: 재생 기록 없음 ${JSON.stringify(data)}`);
+                assert.ok(data.Played, `${name}: 재생 기록 없음 ${JSON.stringify(data)}`);
             }
             await clearUserData(page, id);
         }

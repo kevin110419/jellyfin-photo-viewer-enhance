@@ -55,7 +55,11 @@ async function checkLayout(layout) {
         await card(page, 'CollectionFolder', '사진').waitFor();
         assert.equal(await page.locator('script[src*="PhotoViewEnhance/client.js"]').count(), 1);
 
-        await expectPageChange(page, '라이브러리', () => card(page, 'CollectionFolder', '사진').click(CORNER));
+        await expectPageChange(page, '라이브러리', async () => {
+            await card(page, 'CollectionFolder', '사진').click(CORNER);
+            // 홈 화면에도 같은 폴더의 카드가 있으므로 사라진 뒤에 다음 카드 선택
+            await page.waitForFunction(() => ![...document.querySelectorAll('.card[data-context=home]')].some((home) => home.checkVisibility()));
+        });
         if (layout === 'modern') {
             const menu = page.locator('[aria-controls=library-view-menu]');
             await expectPageChange(page, '사진 탭', async () => {
