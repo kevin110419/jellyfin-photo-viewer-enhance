@@ -1,7 +1,7 @@
 # JPRM(Jellyfin Plugin Repository Manager)의 패키지 정보. 배포 절차는 README의 "배포 파일 만들기" 참조
 name: Photo View Enhance
 guid: 12ffe9b7-8f7a-4357-b687-3f8e0b162142
-version: 1.0.1.0
+version: 1.0.2.0
 targetAbi: 12.4.0.0
 framework: net10.0
 owner: kevin110419
@@ -13,4 +13,5 @@ description: |
 artifacts:
   - Jellyfin.Plugin.PhotoViewEnhance.dll
 changelog: |
-  뷰어의 파일명을 재생·이동 버튼이 표시될 때만 함께 표시
+  뷰어에서 움직이는 WebP·GIF를 눌러 재생·일시정지
+  다른 사진으로 넘어가면 재생 위치와 보관된 슬라이드를 초기화

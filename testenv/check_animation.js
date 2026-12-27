@@ -67,7 +67,7 @@ async function checkLayout(layout, user, file) {
         await page.keyboard.press('Enter');
         await expectState(page, false, `${name} Enter`);
 
-        // 짧은 swipe는 상태를 바꾸지 않고, 다른 움짤로 이동했다가 돌아와도 멈춘 상태 유지
+        // 짧은 swipe는 상태를 바꾸지 않고, 다른 움짤로 이동했다가 돌아오면 다시 재생
         if (layout !== 'mobile-legacy') {
             await drag(page, 40);
             await expectState(page, false, `${name} 짧은 swipe`);
@@ -80,11 +80,11 @@ async function checkLayout(layout, user, file) {
             await page.keyboard.press('ArrowLeft');
             await page.waitForTimeout(800);
             assert.equal(await page.locator(ACTIVE).getAttribute('data-itemid'), id);
-            await expectState(page, false, `${name} 돌아온 움짤`);
+            await expectState(page, true, `${name} 돌아온 움짤`);
             if (layout === 'tv') {
                 assert.ok(await page.locator(CANVAS).evaluate((canvas) => canvas === document.activeElement), `${name}: 선택되지 않음`);
                 await page.keyboard.press('Enter');
-                await expectState(page, true, `${name} 이동 후 Enter`);
+                await expectState(page, false, `${name} 이동 후 Enter`);
             }
         }
         assert.deepEqual(errors, []);

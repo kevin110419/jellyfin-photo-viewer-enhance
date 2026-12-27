@@ -314,6 +314,38 @@
         }
     }
 
+    // 다른 슬라이드로 넘어가면 떠난 사진의 재생 위치와 보관된 슬라이드를 초기화
+    function resetOnLeave(viewer) {
+        const swiper = viewer.querySelector('.slideshowSwiperContainer')?.swiper;
+        if (!swiper?.params.virtual.cache) {
+            return; // 준비 전이거나 이미 적용함
+        }
+        // Swiper는 지나간 슬라이드를 뷰어를 닫을 때까지 모두 보관하므로, 보관하지 않고 다시 표시할 때 새로 만들게 함
+        swiper.params.virtual.cache = false;
+        swiper.virtual.cache = {};
+        // 가까운 슬라이드는 화면 밖에 남아 재생 시간이 계속 흐름.
+        // 넘어가는 동안에는 아직 보이므로 끝난 뒤에 초기화. 빠르게 넘기면 한 번에 여러 장을 지나감
+        const left = new Set();
+        swiper.on('slideChange', () => left.add(swiper.previousIndex));
+        // slideChangeTransitionEnd는 천천히 끌어서 넘기면 발생하지 않음
+        swiper.on('transitionEnd', () => {
+            left.forEach((index) => {
+                const slide = viewer.querySelector(`[data-swiper-slide-index="${index}"]`);
+                if (!slide) {
+                    return; // 멀어져서 이미 제거됨
+                }
+                const image = slide.querySelector('.swiper-slide-img');
+                image.src = image.src; // 같은 주소를 다시 지정하면 첫 프레임부터 재생
+                const canvas = slide.querySelector('.photoViewEnhanceAnimation');
+                if (canvas) { // 준비 중이면 아직 재생하지 않았으므로 그대로 사용
+                    animations.delete(slide); // canvas를 제거하면 update()가 새로 만듦
+                    canvas.remove();
+                }
+            });
+            left.clear();
+        });
+    }
+
     function showInViewer(viewer) {
         // 슬라이드 이동은 class만 바뀌므로 뷰어에서만 추가로 감지. 같은 요소를 반복해서 지정해도 한 번만 등록됨
         observer.observe(viewer, { subtree: true, attributeFilter: ['class'] });
@@ -523,6 +555,8 @@
         }
         const cards = settings.EnableListFileNames
             ? [...document.querySelectorAll('.card[data-mediatype=Photo], .listItem[data-mediatype=Photo]')] : [];
+        // 만화책 뷰어도 같은 class를 사용하므로 제외
+        document.querySelectorAll('.slideshowDialog:not(#comicsPlayer)').forEach(resetOnLeave);
         const viewers = settings.EnableViewerFileNames || settings.EnableViewerVideoPlayback || settings.EnableViewerAnimationToggle
             ? [...document.querySelectorAll('.slideshowDialog')] : [];
         cards.forEach(showInCard);
