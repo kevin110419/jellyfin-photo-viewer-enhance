@@ -17,6 +17,7 @@ const { NATIVE } = process.env;
 const DATA = path.join(__dirname, 'data');
 const MEDIA = NATIVE ? path.join(DATA, 'media') : '/media';
 const WORK = NATIVE ? path.join(DATA, 'work') : '/tmp'; // 임시 라이브러리용
+const CACHE = NATIVE ? path.join(DATA, 'server', 'cache') : '/cache';
 const FFMPEG = NATIVE ? process.env.FFMPEG : '/usr/lib/jellyfin-ffmpeg/ffmpeg';
 const PASSWORD = 'test';
 const LAYOUTS = ['modern', 'desktop-legacy', 'tv'];
@@ -293,5 +294,5 @@ if (require.main === module) {
 }
 
 module.exports = {
-    BROWSER, SERVER, MEDIA, WORK, FFMPEG, runOnServer, restartServer, openBrowser, openAlbum, clearCache, recordErrors, isAnimated, call, login
+    BROWSER, SERVER, MEDIA, WORK, CACHE, FFMPEG, runOnServer, restartServer, openBrowser, openAlbum, clearCache, recordErrors, isAnimated, call, login
 };

@@ -28,13 +28,13 @@ public class StillFrameExtractor(string directory)
         var temporary = $"{target}.{Guid.NewGuid():N}.tmp";
         try
         {
+            // Encode()나 SKCodec에 Stream을 전달하면 입출력 예외가 네이티브 코드를 통과하면서 서버가 종료됨.
+            // 따라서 파일 입출력은 메모리를 거쳐 C# 코드에서만 수행. WebP의 품질 100은 무손실
+            using (var data = bitmap.Encode(SKEncodedImageFormat.Webp, 100)
+                ?? throw new InvalidDataException("정지 WebP 생성 실패"))
             using (var output = File.Create(temporary))
             {
-                // WebP의 품질 100은 무손실
-                if (!bitmap.Encode(output, SKEncodedImageFormat.Webp, 100))
-                {
-                    throw new InvalidDataException("정지 WebP 저장 실패");
-                }
+                data.SaveTo(output);
             }
 
             File.Move(temporary, target);
@@ -53,13 +53,11 @@ public class StillFrameExtractor(string directory)
 
     private static SKBitmap DecodeFirstFrame(string path)
     {
-        // 경로 대신 Stream을 전달하면 한글 경로도 처리 가능
-        using var stream = File.OpenRead(path);
-        using var codec = SKCodec.Create(stream, out var result)
-            ?? throw new InvalidDataException($"이미지 판독 실패: {result}");
+        using var data = SKData.CreateCopy(File.ReadAllBytes(path));
+        using var codec = SKCodec.Create(data) ?? throw new InvalidDataException("이미지 판독 실패");
 
         var bitmap = new SKBitmap(codec.Info with { AlphaType = SKAlphaType.Premul });
-        result = codec.GetPixels(bitmap.Info, bitmap.GetPixels(), new SKCodecOptions(0));
+        var result = codec.GetPixels(bitmap.Info, bitmap.GetPixels(), new SKCodecOptions(0));
         if (result != SKCodecResult.Success)
         {
             bitmap.Dispose();

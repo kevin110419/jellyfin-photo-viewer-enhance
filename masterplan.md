@@ -16,7 +16,7 @@
 | 5 | 유형 필터 | R1 | 3 | 완료 |
 | 6 | 뷰어의 비디오 재생 | R8 | 4, 5 | 완료 |
 | 7 | 통합 검증 | 필수 전체 | 2, 6 | 완료 |
-| 8 | 배포 | 필수 전체 | 7 | 대기 |
+| 8 | 배포 | 필수 전체 | 7 | 진행 중 |
 | 9 | 추가 기능 | A2~A7 | 8 | 대기 |
 
 - 2단계(서버)와 3~6단계(Web client)는 서로 독립적이므로 순서 교체 가능
@@ -28,9 +28,12 @@
 jellyfin-photo-viewer-enhance/
   feature-spec.md
   masterplan.md
+  LICENSE                              GPL-3.0
+  manifest.json                        플러그인 저장소 목록
   .github/workflows/test-servers.yml   서버별 통합 시험
   Jellyfin.Plugin.PhotoViewEnhance/
     Jellyfin.Plugin.PhotoViewEnhance.csproj
+    build.yaml                         패키지 정보
     Plugin.cs                          플러그인 본체
     PluginServiceRegistrator.cs        서비스 등록
     Configuration/
@@ -53,6 +56,7 @@ jellyfin-photo-viewer-enhance/
     stage5.md                          5단계 결과
     stage6.md                          6단계 결과
     stage7.md                          7단계 결과
+    stage8.md                          8단계 결과
 ```
 
 ## 0단계. 시험 환경과 기준값
@@ -144,11 +148,11 @@ jellyfin-photo-viewer-enhance/
 - 이전에 방문한 브라우저에서도 cache를 수동으로 지우지 않고 정지 이미지 표시
 - 0단계와 같은 화면에서 CPU 사용률을 다시 측정해 비교값 기록
 
-**미구현 항목(2026-12-27 검토에서 추가)**
+**추가 구현(2026-12-27 검토에서 추가, 8단계에서 완료)**
 - 대상 항목 제한: `ProcessImage()`와 `GetImageCacheTag()`에서 `Photo`, `PhotoAlbum`, 정확히 `Folder` 유형인 항목만 처리. 시리즈, 박스 세트 등도 `Folder`를 상속하므로 상속 유형은 제외
 - 라이브러리 표지: `CreateImageCollage()`의 입력 경로 중 애니메이션 파일을 정지 이미지 경로로 교체. 추출할 수 없는 파일은 입력에서 제외
 - 파일 입출력 오류: decode 실패와 구분해 예외를 그대로 전달
-- 완료 조건: feature-spec R2에서 [미구현]으로 표시한 수용 기준 충족
+- 확인: `testenv/check_targets.js`, `StillImageProcessorTests.cs`. 결과는 [testenv/stage8.md](testenv/stage8.md)
 
 **추가 기능 연계**
 - A4: `AnimatedImageDetector`에 프레임 수 확인을 더해 배지 판별에 사용

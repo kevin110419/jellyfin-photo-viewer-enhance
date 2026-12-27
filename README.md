@@ -1,6 +1,6 @@
 # jellyfin-photo-viewer-enhance
 
-Jellyfin 12.4.0의 사진 라이브러리를 개선하는 플러그인. 개발 중이며 배포 파일 없음.
+Jellyfin의 사진 라이브러리를 개선하는 플러그인. 지원 버전은 Jellyfin 12.4.0 이상이며, 12.4.0에서만 시험.
 
 | 기능 | 상태 |
 |---|---|
@@ -10,6 +10,19 @@ Jellyfin 12.4.0의 사진 라이브러리를 개선하는 플러그인. 개발 �
 | 뷰어에서 비디오 재생 | 구현 완료 |
 
 - 설정 화면의 5개 항목 모두 동작
+
+## 설치
+
+1. Jellyfin 대시보드의 플러그인 화면에서 저장소 관리로 이동해 다음 주소를 추가
+
+   ```
+   https://raw.githubusercontent.com/kevin110419/jellyfin-photo-viewer-enhance/main/manifest.json
+   ```
+
+2. 플러그인 목록에서 "Photo View Enhance" 설치
+3. 서버를 재시작하고 상태가 Active인지 확인
+
+- 삭제: 플러그인 화면에서 제거하고 서버 재시작. 원래 화면으로 복귀
 
 ## 확인한 환경
 
@@ -27,6 +40,23 @@ Jellyfin 12.4.0의 사진 라이브러리를 개선하는 플러그인. 개발 �
 - 필터, 파일명, 비디오 재생 버튼은 Chrome 80 이상에 해당하는 브라우저 필요. 더 오래된 브라우저에서는 Jellyfin의 원래 화면만 표시
 - Jellyfin for Android TV는 뷰어에서도 크기를 지정해 요청하므로, "정지 섬네일 사용"을 켜면 뷰어의 움직이는 WebP·GIF도 정지 이미지로 표시됨(앱의 소스와 서버 응답으로 확인, 앱에서는 미시험)
 
+## 배포 파일 만들기
+
+.NET 10 SDK와 Python 필요. 버전과 변경 내용은 `Jellyfin.Plugin.PhotoViewEnhance/build.yaml`에서 변경.
+
+```
+pip install jprm
+mkdir -p bin
+jprm plugin build Jellyfin.Plugin.PhotoViewEnhance --output bin
+jprm repo add --plugin-url <zip의 다운로드 주소> ./manifest.json bin/photo-view-enhance_<버전>.zip
+```
+
+- zip은 GitHub 릴리스에 올리고, 같은 zip으로 만든 `manifest.json`을 `main`에 반영. 다시 빌드하면 MD5가 달라지므로 올린 파일을 그대로 사용
+
+## 라이선스
+
+[GPL-3.0](LICENSE)
+
 ## 문서
 
 | 문서 | 내용 |
@@ -40,3 +70,4 @@ Jellyfin 12.4.0의 사진 라이브러리를 개선하는 플러그인. 개발 �
 | [testenv/stage5.md](testenv/stage5.md) | 유형 필터의 확인 방법과 결과 |
 | [testenv/stage6.md](testenv/stage6.md) | 뷰어의 비디오 재생 확인 방법과 결과 |
 | [testenv/stage7.md](testenv/stage7.md) | 통합 검증 결과, 미시험 항목과 확인 방법 |
+| [testenv/stage8.md](testenv/stage8.md) | 배포 전 구현과 설치 시험 결과 |
