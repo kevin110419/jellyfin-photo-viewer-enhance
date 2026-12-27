@@ -67,7 +67,7 @@ async function expectNames(page, photos, count, name, parent) {
     assert.equal(await page.locator(PHOTO).count(), count, `${name}: 사진 수`);
 }
 
-// 현재 슬라이드의 사진 파일명과 표시된 문자열 비교. 비디오는 표시 없음
+// 현재 슬라이드의 사진 파일명과 표시된 문자열 비교. 재생 버튼이 보일 때만 표시(TV는 항상). 비디오는 표시 없음
 async function expectLabel(page, photos, name, previous) {
     const slide = page.locator('.slideshowDialog .swiper-slide-active');
     await page.waitForFunction((id) => {
@@ -77,7 +77,11 @@ async function expectLabel(page, photos, name, previous) {
     const id = await slide.getAttribute('data-itemid');
     await page.waitForFunction(([selector, text]) => document.querySelector(selector)?.textContent === text,
         [LABEL, photos[id] ?? ''], { timeout: 5000 }).catch(() => { throw new Error(`${name}: 파일명 불일치`); });
-    assert.equal(await page.locator(LABEL).isVisible(), id in photos, name);
+    const [label, controls] = await page.evaluate((selector) => {
+        const button = document.querySelector('.slideshowDialog .btnSlideshowPause');
+        return [document.querySelector(selector).offsetHeight > 0, !button || button.offsetHeight > 0];
+    }, LABEL);
+    assert.equal(label, id in photos && controls, name);
     return id;
 }
 
@@ -131,6 +135,17 @@ async function checkViewer(page, layout, photos, albums) {
     }
     await page.waitForTimeout(500);
     assert.equal(await page.evaluate(() => window.injected), undefined, '파일명이 HTML로 실행됨');
+    if (layout !== 'tv') {
+        // 마우스를 움직이면 버튼과 함께 표시되고, 3초 뒤 함께 숨김
+        await page.mouse.move(600, 300);
+        await page.mouse.move(700, 350, { steps: 5 });
+        await page.locator(LABEL).waitFor();
+        assert.ok(await page.locator('.btnSlideshowPause').isVisible(), '버튼 없이 파일명만 표시됨');
+        await page.locator(LABEL).waitFor({ state: 'hidden', timeout: 10000 });
+        assert.ok(await page.locator('.btnSlideshowPause').isHidden(), '파일명만 숨겨짐');
+        await page.mouse.move(600, 300, { steps: 5 });
+    }
+    await page.locator(LABEL).waitFor();
     await capture(page, `${layout}-뷰어`);
 }
 

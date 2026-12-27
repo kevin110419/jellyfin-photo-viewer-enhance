@@ -396,7 +396,8 @@
             color: #fff;
             pointer-events: none;
         }
-        .photoViewEnhanceName:empty {
+        /* 재생, 이동 버튼과 함께 표시. TV layout에는 버튼이 없으므로 항상 표시 */
+        .photoViewEnhanceName:empty, .topActionButtons.hide ~ .photoViewEnhanceName {
             display: none;
         }
         .photoViewEnhancePlay {
