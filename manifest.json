@@ -1,0 +1,20 @@
+[
+    {
+        "guid": "12ffe9b7-8f7a-4357-b687-3f8e0b162142",
+        "name": "Photo View Enhance",
+        "description": "\uc6c0\uc9c1\uc774\ub294 WebP\u00b7GIF\ub97c \ubaa9\ub85d\uc5d0\uc11c\ub294 \uc815\uc9c0 \uc774\ubbf8\uc9c0\ub85c, \ubdf0\uc5b4\uc5d0\uc11c\ub294 \uc560\ub2c8\uba54\uc774\uc158\uc73c\ub85c \ud45c\uc2dc.\n\ubaa9\ub85d\uacfc \ubdf0\uc5b4\uc758 \ud30c\uc77c\uba85 \ud45c\uc2dc, \uc0ac\uc9c4\u00b7\ube44\ub514\uc624 \uc720\ud615 \ud544\ud130, \ubdf0\uc5b4\uc758 \ube44\ub514\uc624 \uc7ac\uc0dd \ucd94\uac00.\n",
+        "overview": "\uc0ac\uc9c4 \ub77c\uc774\ube0c\ub7ec\ub9ac\uc758 \ubaa9\ub85d\uacfc \ubdf0\uc5b4 \uac1c\uc120",
+        "owner": "kevin110419",
+        "category": "General",
+        "versions": [
+            {
+                "version": "1.0.0.0",
+                "changelog": "\uccab \ubc30\ud3ec\n",
+                "targetAbi": "12.4.0.0",
+                "sourceUrl": "https://github.com/kevin110419/jellyfin-photo-viewer-enhance/releases/download/v1.0/photo-view-enhance_1.0.0.0.zip",
+                "checksum": "2c149a73381ebbaca25d7bce837b3d15",
+                "timestamp": "2026-12-27T06:58:02Z"
+            }
+        ]
+    }
+]
