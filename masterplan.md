@@ -102,7 +102,7 @@ jellyfin-photo-viewer-enhance/
 **진입점**
 - `Plugin.cs`: `BasePlugin<PluginConfiguration>` 상속, `IHasWebPages`로 설정 화면 등록
 - `PluginServiceRegistrator.cs`: `IPluginServiceRegistrator` 구현. 매개변수 없는 생성자 필요
-- csproj: REF 6.1의 패키지 구성 사용. 서버가 가진 DLL은 출력에서 제외
+- csproj: `Jellyfin.Controller` 12.4.0, `Jellyfin.Model` 12.4.0, `SkiaSharp` 3.119.4 참조. 서버가 가진 DLL은 `ExcludeAssets="runtime"`으로 출력에서 제외
 
 **완료 조건**
 - 빌드 결과물이 플러그인 DLL 하나
@@ -144,10 +144,16 @@ jellyfin-photo-viewer-enhance/
 - 이전에 방문한 브라우저에서도 cache를 수동으로 지우지 않고 정지 이미지 표시
 - 0단계와 같은 화면에서 CPU 사용률을 다시 측정해 비교값 기록
 
+**미구현 항목(2026-12-27 검토에서 추가)**
+- 대상 항목 제한: `ProcessImage()`와 `GetImageCacheTag()`에서 `Photo`, `PhotoAlbum`, 정확히 `Folder` 유형인 항목만 처리. 시리즈, 박스 세트 등도 `Folder`를 상속하므로 상속 유형은 제외
+- 라이브러리 표지: `CreateImageCollage()`의 입력 경로 중 애니메이션 파일을 정지 이미지 경로로 교체. 추출할 수 없는 파일은 입력에서 제외
+- 파일 입출력 오류: decode 실패와 구분해 예외를 그대로 전달
+- 완료 조건: feature-spec R2에서 [미구현]으로 표시한 수용 기준 충족
+
 **추가 기능 연계**
 - A4: `AnimatedImageDetector`에 프레임 수 확인을 더해 배지 판별에 사용
 - A5: 예약 작업이 `StillFrameExtractor`를 그대로 호출할 수 있도록 HTTP 요청과 분리
-  - 서버의 cache 정리 작업이 30일 지난 정지 이미지를 삭제하므로 [소스], 사전 생성 주기를 정할 때 고려 필요
+  - 서버의 cache 정리 작업이 30일 지난 정지 이미지를 삭제하므로 [소스], 사전 생성 주기는 30일보다 짧게 설정
 - A6: 추출할 프레임 번호를 매개변수로 받으면 확장 가능. 번호가 달라지면 보관 파일명도 달라져야 함
 
 ## 3단계. 스크립트 주입 (R6)
@@ -331,7 +337,7 @@ jellyfin-photo-viewer-enhance/
 | A2 | 5단계 | 필터 상태 저장 부분 | 브라우저를 다시 열어도 라이브러리별 선택값 복원 |
 | A3 | 0단계의 누락 기록 | `IItemResolver` 구현 | 누락 사진 등록, 비디오의 실제 부속 이미지는 미등록 |
 | A4 | 2, 4단계 | `AnimatedImageDetector`, `client.js` | 애니메이션 파일에만 배지 표시 |
-| A5 | 2단계 | `IScheduledTask` 구현 | 미리 생성된 이미지를 목록에서 사용, 원본이 없는 항목 삭제 |
+| A5 | 2단계 | `IScheduledTask` 구현 | 미리 생성된 이미지를 목록에서 사용, 실행 주기가 30일 미만 |
 | A6 | 2단계 | `StillFrameExtractor` | 첫 프레임이 단색인 파일에서 내용이 보이는 프레임 사용 |
 | A7 | 4단계 | 파일명 생성 함수, 설정 화면 | 각 설정이 목록과 뷰어에 반영 |
 
