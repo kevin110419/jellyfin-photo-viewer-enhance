@@ -106,7 +106,7 @@ async function main() {
     const SCRIPT = '**/PhotoViewEnhance/client.js';
     const SETTINGS = '**/PhotoViewEnhance/settings';
     await checkResponses();
-    await Promise.all(['modern', 'desktop-legacy', 'tv'].map(checkLayout));
+    await Promise.all(['modern', 'desktop-legacy', 'mobile-legacy', 'tv'].map(checkLayout));
     const [thrown, listener, settings] = await Promise.all([
         checkFailure('script 실행 오류', (page) => page.route(SCRIPT,
             (route) => route.fulfill({ contentType: 'text/javascript', body: 'throw new Error("시험 오류");' }))),

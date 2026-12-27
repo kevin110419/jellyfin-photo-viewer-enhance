@@ -5,6 +5,7 @@
 import csv
 import hashlib
 import io
+import os
 import subprocess
 import sys
 import time
@@ -15,7 +16,7 @@ from PIL import Image
 
 from setup_server import PASSWORD, SERVER, call
 
-CONTAINER = 'photo-view-enhance-test'
+CONTAINER = os.environ.get('CONTAINER', 'photo-view-enhance-test')
 ACCEPT = 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'  # Chrome의 <img> 요청과 동일
 REQUESTS = {
     '목록': {'fillHeight': 240, 'fillWidth': 320, 'quality': 96},

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { SERVER, CONTAINER, openBrowser, openAlbum, call, login } = require('./measure_browser.js');
+const { BROWSER, SERVER, CONTAINER, openBrowser, openAlbum, clearCache, recordErrors, call, login } = require('./measure_browser.js');
 
 const [OUTPUT] = process.argv.slice(2);
 const CORNER = { position: { x: 20, y: 20 } }; // 카드 가운데에는 재생 버튼이 있으므로 모서리를 클릭
@@ -93,13 +93,9 @@ async function expectReturn(page, list, previous, name) {
     assert.equal(await page.locator(`${VIEWER}, video`).count(), 0, `${name}: 뒤로 간 화면`);
 }
 
-// 터치 신호를 직접 전송
 async function tap(page) {
     const { x, y, width, height } = await page.locator(BUTTON).boundingBox();
-    const session = await page.context().newCDPSession(page);
-    const touchPoints = [{ x: x + width / 2, y: y + height / 2 }];
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.touchscreen.tap(x + width / 2, y + height / 2);
 }
 
 // 버튼 위에서 시작한 swipe는 재생하지 않고 이동
@@ -118,7 +114,7 @@ async function checkSwipe(page, videos) {
     assert.equal(await page.locator(ACTIVE).getAttribute('data-itemid'), before);
     await page.mouse.move(startX, startY);
     await page.mouse.down();
-    await page.mouse.move(startX - 500, startY, { steps: 10 });
+    await page.mouse.move(startX - 600, startY, { steps: 3 }); // 천천히 끌면 화면 폭의 절반을 넘어야 이동
     await page.mouse.up();
     await page.waitForTimeout(1500);
     assert.equal(await page.locator(VIEWER).count(), 1, 'swipe로 재생이 시작됨');
@@ -149,8 +145,7 @@ const METHODS = {
 async function checkLayout(layout, user, methods) {
     const { page, albums, close } = await openBrowser(layout, user, 2);
     try {
-        const errors = [];
-        page.on('pageerror', (error) => errors.push(error.message));
+        const errors = recordErrors(page);
         const videos = await readVideos(page);
         const home = page.url();
         await clearUserData(page, Object.keys(videos).find((id) => videos[id] === '비디오 02'));
@@ -238,6 +233,34 @@ async function checkModernTop() {
     }
 }
 
+// 홈 화면의 "최근 사진"에서 연 뷰어. 비디오가 있는 폴더의 사진이 표시되도록 홈 화면의 응답을 변경
+async function checkHome(layout) {
+    const { page, close } = await openBrowser(layout, 'admin', 1);
+    try {
+        const videos = await readVideos(page);
+        const photo = await page.evaluate(async () => (await ApiClient.getItems(ApiClient.getCurrentUserId(),
+            { Recursive: true, SearchTerm: '사진 01', IncludeItemTypes: 'Photo' })).Items[0]);
+        await page.route(/\/Items\/Latest/i, (route) => route.fulfill({ json: [photo] }));
+        const home = page.url();
+        await clearCache(page);
+        await page.goto(home);
+        await page.locator(`.card[data-id="${photo.Id}"]:visible`).first().waitFor();
+        await openViewer(page);
+        const id = await moveTo(page, videos, '비디오 02');
+        await expectPlayback(page, id, `${layout} 홈`, () => METHODS.Enter(page));
+        await page.goBack();
+        await page.waitForURL(home);
+        await page.locator(PHOTO).first().waitFor();
+        await page.waitForTimeout(1000);
+        assert.equal(page.url(), home);
+        assert.equal(await page.locator(`${VIEWER}, video`).count(), 0, `${layout} 홈: 뷰어나 플레이어가 남음`);
+        await clearUserData(page, id);
+        console.log(`${layout} 홈 화면의 최근 사진: 재생, 홈 복귀 정상`);
+    } finally {
+        await close();
+    }
+}
+
 // 파일명 표시를 끄거나 비디오 재생을 끈 상태
 async function checkSettings(settings, shown) {
     const { page, albums, close } = await openBrowser('modern', 'download-on', 1);
@@ -319,13 +342,20 @@ async function main() {
         checkLayout('tv', 'admin', ['Enter', '클릭'])
     ]);
     await Promise.all([
-        checkLayout('mobile-legacy', 'download-off', ['터치']),
+        // Playwright의 WebKit은 pointerdown이 취소되면 터치로 click을 만들지 않고, 뷰어의 Swiper가 이를 취소하므로 확인 불가
+        BROWSER === 'webkit' ? console.log('mobile-legacy 터치: 미시험') : checkLayout('mobile-legacy', 'download-off', ['터치']),
         checkModernTop(),
         checkClosing('modern'),
         checkClosing('tv'),
         checkSettings({ EnableViewerVideoPlayback: true }, true),
         checkSettings({ EnableListFileNames: true, EnableViewerFileNames: true, EnableViewerVideoPlayback: false }, false)
     ]);
+    await Promise.all(['modern', 'desktop-legacy', 'tv'].map(checkHome));
+    if (BROWSER === 'webkit') {
+        // Playwright의 WebKit은 플러그인이 없어도 HLS 재생 불가
+        console.log('트랜스코딩: 미시험');
+        return;
+    }
     // 라이브러리를 추가하고 삭제하는 동안에는 서버가 다른 시험의 재생 기록을 저장하지 않는 경우가 있어 단독으로 실행
     await checkTranscoding();
 }

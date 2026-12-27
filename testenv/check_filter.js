@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { SERVER, CONTAINER, openBrowser, openAlbum, call, login } = require('./measure_browser.js');
+const { SERVER, CONTAINER, openBrowser, openAlbum, recordErrors, call, login } = require('./measure_browser.js');
 
 const [OUTPUT] = process.argv.slice(2);
 const CORNER = { position: { x: 20, y: 20 } }; // 카드 가운데에는 재생 버튼이 있으므로 모서리를 클릭
@@ -85,11 +85,21 @@ async function readSlides(page, expected, name) {
     await page.locator('.slideshowDialog').waitFor({ state: 'detached' });
 }
 
+// Firefox의 TV layout에서는 마우스를 누르면 화면이 움직여 클릭이 무시되므로, 리모컨과 같은 방법으로 열기
+async function openFolder(page, layout, id) {
+    const folder = page.locator(`.card[data-id="${id}"]:visible`);
+    if (layout === 'tv') {
+        await folder.focus();
+        await page.keyboard.press('Enter');
+    } else {
+        await folder.click(CORNER);
+    }
+}
+
 async function checkLayout(layout) {
     const { page, albums, close } = await openBrowser(layout, 'download-on', 2);
     try {
-        const errors = [];
-        page.on('pageerror', (error) => errors.push(error.message));
+        const errors = recordErrors(page);
         const library = await findLibrary(page, '사진');
         const top = await readItems(page, library);
         const mixed = await readItems(page, albumId(albums['혼합 폴더']));
@@ -109,12 +119,12 @@ async function checkLayout(layout) {
         await readSlides(page, files(top, 'Photo'), '최상위 뷰어');
 
         // 하위 폴더로 이동해도 선택값 유지. 앨범에서 바꾼 뒤 뒤로 가면 이전 목록도 갱신
-        await page.locator(`.card[data-id="${albumId(albums['혼합 폴더'])}"]:visible`).click(CORNER);
+        await openFolder(page, layout, albumId(albums['혼합 폴더']));
         await page.waitForURL(/#\/list\?parentId=/);
         await expectPressed(page, 'Photo');
         await expectCards(page, pick(mixed, 'Photo'), '앨범 사진만');
         await readSlides(page, files(mixed, 'Photo'), '앨범 뷰어');
-        await page.locator(`.card[data-id="${albumId(albums['하위 폴더'])}"]:visible`).click(CORNER);
+        await openFolder(page, layout, albumId(albums['하위 폴더']));
         await expectCards(page, pick(sub, 'Photo'), '하위 폴더 사진만');
         await choose(page, 'Video');
         await expectCards(page, pick(sub, 'Video'), '하위 폴더 비디오만');
@@ -296,6 +306,36 @@ async function checkTabs() {
     }
 }
 
+// 늦게 도착한 이전 응답이 새 필터의 목록을 덮어쓰지 않음. delayed번째 목록 요청의 응답만 늦춤
+async function checkSlowResponse(delayed, types) {
+    const { page, albums, close } = await openBrowser('desktop-legacy', 'download-on', 1);
+    try {
+        const id = albumId(albums['혼합 폴더']);
+        const mixed = await readItems(page, id);
+        let count = 0;
+        await page.route((url) => /\/Items$/i.test(url.pathname) && url.searchParams.get('ParentId') === id, async (route) => {
+            if (++count === delayed) {
+                await page.waitForTimeout(2000);
+            }
+            await route.continue();
+        });
+        await page.goto(`${SERVER}/web/${albums['혼합 폴더']}`);
+        await page.locator(BAR).waitFor();
+        if (delayed > 1) {
+            await expectCards(page, pick(mixed, ''), '필터를 바꾸기 전');
+        }
+        for (const type of types) {
+            await choose(page, type);
+        }
+        await page.waitForTimeout(4000);
+        assert.ok(count > types.length, '늦은 응답을 만들지 못함');
+        await expectCards(page, pick(mixed, types.at(-1)), '늦은 응답이 도착한 뒤');
+        console.log(`${delayed}번째 목록 응답이 늦을 때 ${types.map((type) => LABELS[type]).join(', ')} 선택: 정상`);
+    } finally {
+        await close();
+    }
+}
+
 // 설정을 끄면 버튼이 없고 요청을 변경하는 함수도 설치하지 않음
 async function checkDisabled() {
     const { page, albums, close } = await openBrowser('modern', 'download-on', 1);
@@ -428,8 +468,9 @@ async function main() {
     if (OUTPUT) {
         fs.mkdirSync(OUTPUT, { recursive: true });
     }
-    await Promise.all(['modern', 'desktop-legacy', 'tv'].map(checkLayout));
+    await Promise.all(['modern', 'desktop-legacy', 'mobile-legacy', 'tv'].map(checkLayout));
     await Promise.all([checkPaging('modern'), checkPaging('desktop-legacy'), checkTabs(), checkDisabled(), checkLookupFailure()]);
+    await Promise.all([checkSlowResponse(1, ['Photo']), checkSlowResponse(2, ['Video', 'Photo'])]);
     const token = (await login()).AccessToken;
     try {
         await addLibraries(token);

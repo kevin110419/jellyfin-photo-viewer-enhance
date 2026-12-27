@@ -9,8 +9,23 @@ Jellyfin 12.4.0의 사진 라이브러리를 개선하는 플러그인. 개발 �
 | 사진·비디오 유형 필터 | 구현 완료 |
 | 뷰어에서 비디오 재생 | 구현 완료 |
 
-- 확인한 환경: Linux x64 컨테이너, Chromium. 그 외 환경은 미시험
 - 설정 화면의 5개 항목 모두 동작
+
+## 확인한 환경
+
+| 구분 | 확인함 | 미시험 |
+|---|---|---|
+| 서버 | Linux x64 공식 컨테이너, Linux arm64 공식 컨테이너(QEMU 에뮬레이션, 비디오 재생 기록 제외) | Windows, macOS, 실제 arm64 기기 |
+| 브라우저 | Chromium 159, Firefox 155 | Safari(Playwright의 Linux용 WebKit으로만 확인. 터치 재생과 트랜스코딩 제외) |
+| layout | Modern, Legacy desktop·mobile, TV | 실제 touch 기기, TV 리모컨 |
+| 네이티브 앱 | Jellyfin Desktop(Linux)의 목록과 뷰어 | Jellyfin Desktop의 비디오 재생, 그 외 앱 |
+
+- 미디어 폴더는 읽기 전용과 쓰기 가능 모두 확인. 원본 파일의 변경 없음
+
+## 제약
+
+- 필터, 파일명, 비디오 재생 버튼은 Chrome 80 이상에 해당하는 브라우저 필요. 더 오래된 브라우저에서는 Jellyfin의 원래 화면만 표시
+- Jellyfin for Android TV는 뷰어에서도 크기를 지정해 요청하므로, "정지 섬네일 사용"을 켜면 뷰어의 움직이는 WebP·GIF도 정지 이미지로 표시됨(앱의 소스와 서버 응답으로 확인, 앱에서는 미시험)
 
 ## 문서
 
@@ -24,3 +39,4 @@ Jellyfin 12.4.0의 사진 라이브러리를 개선하는 플러그인. 개발 �
 | [testenv/stage4.md](testenv/stage4.md) | 파일명 표시의 확인 방법과 결과 |
 | [testenv/stage5.md](testenv/stage5.md) | 유형 필터의 확인 방법과 결과 |
 | [testenv/stage6.md](testenv/stage6.md) | 뷰어의 비디오 재생 확인 방법과 결과 |
+| [testenv/stage7.md](testenv/stage7.md) | 통합 검증 결과, 미시험 항목과 확인 방법 |

@@ -1,14 +1,17 @@
 // 목록을 연 상태의 CPU 사용률 측정과 화면 기록
 // 사용법: node measure_browser.js <cpu|screens> <결과 폴더>
-// 필요 프로그램: Playwright(Chromium), Docker
-const { chromium } = require('playwright');
+// 필요 프로그램: Playwright, Docker
+// 환경 변수: BROWSER(chromium, firefox, webkit), SERVER와 CONTAINER(다른 시험 서버). cpu 측정은 chromium만 가능
+const playwright = require('playwright');
 const { execFileSync, spawnSync } = require('node:child_process');
+const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const SERVER = 'http://127.0.0.1:8096';
-const CONTAINER = 'photo-view-enhance-test';
+const BROWSER = process.env.BROWSER ?? 'chromium';
+const SERVER = process.env.SERVER ?? 'http://127.0.0.1:8096';
+const CONTAINER = process.env.CONTAINER ?? 'photo-view-enhance-test';
 const PASSWORD = 'test';
 const LAYOUTS = ['modern', 'desktop-legacy', 'tv'];
 const MEASURE_SECONDS = 10;
@@ -20,17 +23,35 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // 시크릿 모드(newContext)에서는 약 4MB 이상의 WebP를 두 번 요청하는 현상이 있어 일반 프로필 사용
 async function openBrowser(layout, user, deviceScaleFactor) {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'photo-view-'));
-    const context = await chromium.launchPersistentContext(profile, {
-        viewport: { width: 1280, height: 800 }, locale: 'ko-KR', deviceScaleFactor
+    const context = await playwright[BROWSER].launchPersistentContext(profile, {
+        viewport: { width: 1280, height: 800 }, locale: 'ko-KR', deviceScaleFactor, hasTouch: layout === 'mobile-legacy',
+        // WebKit은 service worker가 등록되면 page.route()가 적용되지 않음. Jellyfin은 알림 처리에만 사용
+        serviceWorkers: BROWSER === 'webkit' ? 'block' : 'allow'
     });
-    await context.addInitScript((value) => localStorage.setItem('layout', value), layout);
+    // 기기 id의 기본값은 브라우저 이름과 시각(ms)이므로, 동시에 연 브라우저끼리 같아지면 먼저 로그인한 쪽이 로그아웃됨
+    await context.addInitScript(([value, deviceId]) => {
+        localStorage.setItem('layout', value);
+        localStorage.setItem('_deviceId2', deviceId);
+    }, [layout, randomUUID()]);
+    if (BROWSER === 'webkit') {
+        // Playwright의 WebKit은 screenX, screenY가 항상 0이라 마우스를 움직여도 뷰어의 버튼이 표시되지 않음
+        await context.addInitScript(() => ['X', 'Y'].forEach((axis) => Object.defineProperty(
+            MouseEvent.prototype, `screen${axis}`, { get() { return this[`client${axis}`]; } })));
+    }
     const page = context.pages()[0];
     await page.goto(`${SERVER}/web/`);
     await page.fill('#txtManualName', user);
     await page.fill('#txtManualPassword', PASSWORD);
     await page.keyboard.press('Enter');
-    await page.waitForURL(/home/);
-    await page.waitForLoadState('networkidle');
+    await page.waitForURL(/#\/home/); // 로그인 화면의 주소에도 home이 포함됨
+    // 홈 화면의 요청이 끝난 상태로 시작. networkidle은 페이지를 불러올 때만 새로 확인되므로 직접 대기.
+    // 요청 중에 페이지를 떠나면 Firefox에서 Jellyfin이 빈 응답을 보관해 홈 화면에 오류가 발생함
+    let last = Date.now();
+    page.on('request', () => { last = Date.now(); });
+    await page.locator('.card[data-type=CollectionFolder]:visible').first().waitFor();
+    while (Date.now() - last < 1000) {
+        await sleep(100);
+    }
     // 앨범 이름으로 목록 주소를 찾기 위한 표
     const albums = await page.evaluate(async () => {
         const result = await ApiClient.getItems(ApiClient.getCurrentUserId(),
@@ -67,11 +88,45 @@ async function openAlbum(page, url) {
     await sleep(1000);
 }
 
+// 브라우저에 보관된 서버 응답(보기 설정, 목록)을 지움. Jellyfin 화면이 사용 중이면 지울 수 없으므로 다른 주소에서 실행
+async function clearCache(page) {
+    await page.goto(`${SERVER}/health`);
+    await page.evaluate(() => new Promise((resolve, reject) => {
+        Object.assign(indexedDB.deleteDatabase('keyval-store'), { onsuccess: resolve, onerror: reject, onblocked: reject });
+    }));
+}
+
+// 화면에서 발생한 오류 기록. 플러그인과 무관하게 화면을 빨리 벗어날 때 발생하는 오류는 제외
+// - scrollHandler: Jellyfin의 emby-scrollbuttons
+// - access control checks, ChunkLoadError: WebKit이 이동으로 취소한 요청을 오류로 알림
+function recordErrors(page) {
+    const errors = [];
+    page.on('pageerror', ({ message, stack }) => {
+        if (!message.includes('scrollHandler') && !(BROWSER === 'webkit' && /access control checks|ChunkLoadError/.test(message))) {
+            errors.push(`${message}\n${stack}`);
+        }
+    });
+    return errors;
+}
+
+// Playwright의 WebKit은 화면 캡처가 가끔 끝나지 않으므로 다시 시도
+async function shoot(page) {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            return await page.screenshot({ timeout: BROWSER === 'webkit' ? 5000 : 30000 });
+        } catch (error) {
+            if (BROWSER !== 'webkit' || attempt === 5) {
+                throw error;
+            }
+        }
+    }
+}
+
 // 0.5초 간격으로 찍은 두 화면이 다르면 애니메이션 재생 중
 async function isAnimated(page) {
-    const firstShot = await page.screenshot();
+    const firstShot = await shoot(page);
     await sleep(500);
-    return !firstShot.equals(await page.screenshot());
+    return !firstShot.equals(await shoot(page));
 }
 
 // 컨테이너의 1번 프로세스(Jellyfin)와 종료된 자식 프로세스가 사용한 CPU 시간(초)
@@ -208,4 +263,4 @@ if (require.main === module) {
     main();
 }
 
-module.exports = { SERVER, CONTAINER, openBrowser, openAlbum, isAnimated, call, login };
+module.exports = { BROWSER, SERVER, CONTAINER, openBrowser, openAlbum, clearCache, recordErrors, isAnimated, call, login };

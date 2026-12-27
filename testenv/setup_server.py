@@ -3,12 +3,13 @@
 compose.yaml의 서버를 처음 시작한 뒤 한 번만 실행.
 '''
 import json
+import os
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
-SERVER = 'http://127.0.0.1:8096'
+SERVER = os.environ.get('SERVER', 'http://127.0.0.1:8096')
 PASSWORD = 'test'  # 이 컴퓨터에서만 접속 가능한 시험 서버 전용 값
 CLIENT = 'MediaBrowser Client="testenv", Device="testenv", DeviceId="testenv", Version="1"'
 

@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { SERVER, openBrowser, openAlbum } = require('./measure_browser.js');
+const { SERVER, openBrowser, openAlbum, recordErrors, clearCache } = require('./measure_browser.js');
 
 const [OUTPUT] = process.argv.slice(2);
 const INJECTION = '<img src=x onerror=window.injected=1>.jpg';
@@ -16,14 +16,6 @@ async function capture(page, name) {
     if (OUTPUT) {
         await page.screenshot({ path: path.join(OUTPUT, `${name}.jpg`), type: 'jpeg', quality: 80 });
     }
-}
-
-// 브라우저에 보관된 서버 응답(보기 설정, 목록)을 지움. Jellyfin 화면이 사용 중이면 지울 수 없으므로 다른 주소에서 실행
-async function clearCache(page) {
-    await page.goto(`${SERVER}/health`);
-    await page.evaluate(() => new Promise((resolve, reject) => {
-        Object.assign(indexedDB.deleteDatabase('keyval-store'), { onsuccess: resolve, onerror: reject, onblocked: reject });
-    }));
 }
 
 // 플러그인과 별도로 구한 정답. 사진 id별 실제 파일명
@@ -95,18 +87,22 @@ async function checkViewer(page, layout, photos, albums) {
     await page.waitForTimeout(500);
     // TV layout의 뷰어는 버튼이 없고, 화면 전체를 덮는 요소가 있어 swipe도 불가
     if (layout !== 'tv') {
-        await page.mouse.move(900, 400);
+        // 천천히 끌면 화면 폭의 절반을 넘어야 이동하므로 충분히 길게
+        await page.mouse.move(1100, 400);
         await page.mouse.down();
-        await page.mouse.move(300, 400, { steps: 10 });
+        await page.mouse.move(200, 400, { steps: 10 });
         await page.mouse.up();
         id = await expectLabel(page, photos, 'swipe', id);
         await page.waitForTimeout(500);
         await page.mouse.move(600, 300, { steps: 5 });
-        const bar = page.locator('.slideshowBottomBar');
-        await bar.waitFor();
-        await page.waitForTimeout(500);
-        const [label, buttons] = [await page.locator(LABEL).boundingBox(), await bar.boundingBox()];
-        assert.ok(label.y + label.height <= buttons.y, '파일명과 하단 버튼이 겹침');
+        // mobile layout은 버튼이 위쪽에 있고 하단 버튼은 없음
+        if (layout !== 'mobile-legacy') {
+            const bar = page.locator('.slideshowBottomBar');
+            await bar.waitFor();
+            await page.waitForTimeout(500);
+            const [label, buttons] = [await page.locator(LABEL).boundingBox(), await bar.boundingBox()];
+            assert.ok(label.y + label.height <= buttons.y, '파일명과 하단 버튼이 겹침');
+        }
         await page.locator('.btnSlideshowPrevious').click();
         id = await expectLabel(page, photos, '버튼', id);
         await page.waitForTimeout(500);
@@ -135,8 +131,7 @@ async function checkViewer(page, layout, photos, albums) {
 async function checkLayout(layout) {
     const { page, albums, close } = await openBrowser(layout, 'download-on', 2);
     try {
-        const errors = [];
-        page.on('pageerror', (error) => errors.push(error.message));
+        const errors = recordErrors(page);
         const lookups = [];
         page.on('request', (request) => isLookup(request) && lookups.push(request.url()));
         const photos = await readPhotos(page);
@@ -328,7 +323,7 @@ async function main() {
     if (OUTPUT) {
         fs.mkdirSync(OUTPUT, { recursive: true });
     }
-    await Promise.all(['modern', 'desktop-legacy', 'tv'].map(checkLayout));
+    await Promise.all(['modern', 'desktop-legacy', 'mobile-legacy', 'tv'].map(checkLayout));
     await Promise.all([checkModernTop(), checkSettings(false, true), checkSettings(true, false),
         checkSettings(false, false), checkBatches(), checkLookupFailure()]);
 }

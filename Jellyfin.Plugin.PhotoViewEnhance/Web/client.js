@@ -138,6 +138,7 @@
     const selected = new Map(); // 라이브러리 id별 선택값. 없으면 전체
     const libraries = new Map(); // 폴더 id별 사진 라이브러리 id. 사진 라이브러리가 아니면 undefined
     const lists = new WeakMap(); // 목록 요소별로 마지막에 요청한 유형과 첫 페이지의 위치
+    let changes = 0; // 필터를 바꾼 횟수
     const typeOf = (library) => selected.get(library) ?? '';
     const includeTypes = (type) => `Folder,PhotoAlbum,${type}`;
 
@@ -214,10 +215,19 @@
 
     function interceptRequests() {
         const { fetch } = window;
-        window.fetch = (input, init) => {
-            const folder = selected.size && typeof input === 'string' ? currentFolder() : undefined;
-            return folder && isFiltered(input, folder)
-                ? filterRequest(input, folder).then((address) => fetch(address, init)) : fetch(input, init);
+        window.fetch = async (input, init) => {
+            const folder = typeof input === 'string' ? currentFolder() : undefined;
+            if (!folder || !isFiltered(input, folder)) {
+                return fetch(input, init);
+            }
+            // Jellyfin은 늦게 도착한 응답으로 목록을 덮어쓰므로, 기다리는 동안 필터가 바뀌면 새 조건으로 다시 요청
+            for (;;) {
+                const before = changes;
+                const response = await fetch(selected.size ? await filterRequest(input, folder) : input, init);
+                if (before === changes) {
+                    return response;
+                }
+            }
         };
         // Modern 최상위 목록의 요청. 사진 라이브러리의 폴더 탭만 유형 4개를 함께 지정
         const { open } = XMLHttpRequest.prototype;
@@ -260,6 +270,7 @@
             return;
         }
         selected.set(library, type);
+        changes++;
         showFilter();
         renewTopList(library, { StartIndex: 0 });
         listElement(folder.id)?.refreshItems?.();

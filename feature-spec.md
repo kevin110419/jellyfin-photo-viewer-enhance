@@ -4,7 +4,7 @@
 - 대상: Jellyfin Server / Web client 12.4.0, `net10.0`
 - 근거: 개발용 참조 문서 `REFERENCE.md`(이하 REF, 저장소에 미포함), `jellyfin/jellyfin`·`jellyfin/jellyfin-web`의 `v12.4` tag
 - 작업 순서: [masterplan.md](masterplan.md)
-- 시험 기록: [testenv/baseline.md](testenv/baseline.md)(플러그인 없는 상태), [testenv/stage2.md](testenv/stage2.md)(R2, R3), [testenv/stage3.md](testenv/stage3.md)(R6), [testenv/stage4.md](testenv/stage4.md)(R4, R5), [testenv/stage5.md](testenv/stage5.md)(R1), [testenv/stage6.md](testenv/stage6.md)(R8)
+- 시험 기록: [testenv/baseline.md](testenv/baseline.md)(플러그인 없는 상태), [testenv/stage2.md](testenv/stage2.md)(R2, R3), [testenv/stage3.md](testenv/stage3.md)(R6), [testenv/stage4.md](testenv/stage4.md)(R4, R5), [testenv/stage5.md](testenv/stage5.md)(R1), [testenv/stage6.md](testenv/stage6.md)(R8), [testenv/stage7.md](testenv/stage7.md)(통합 검증)
 - 변경 이력
   - 2026-12-25: 사용자 결정으로 A1(뷰어의 비디오 재생)을 `추가`에서 `필수`로 변경, ID를 R8로 교체. 나머지 ID는 유지하며 A1은 재사용하지 않음
   - 2026-12-26: 0~2단계의 확인 결과 반영. R1의 요청 변경 방식, R2·R3의 구현 결과, 7장의 제약 추가
@@ -12,6 +12,7 @@
   - 2026-12-26: 4단계의 확인 결과 반영. R4, R5의 구현 결과 추가
   - 2026-12-26: 5단계의 확인 결과 반영. R1의 구현 결과 추가
   - 2026-12-26: 6단계의 확인 결과 반영. R8의 구현 결과 추가
+  - 2026-12-26: 7단계의 확인 결과 반영. R1의 응답 순서 처리, 7장의 Android TV와 구형 브라우저 제약 추가
 
 확인 수준 표기:
 
@@ -82,6 +83,7 @@ Jellyfin의 사진 라이브러리에서 다음 세 가지 문제를 해결하�
 
 - Modern 최상위 목록의 요청에는 `Folder`, `Photo`, `PhotoAlbum`, `Video`가 이미 지정되어 있으므로 기존 값을 교체. 그 외 목록과 뷰어의 요청에는 값이 없으므로 추가 [서버]
 - 하위 폴더까지 검색하지 않도록 추가하는 요청에는 `Recursive=false`를 함께 지정 [서버]
+- 목록을 불러오는 중에 필터를 바꾸면 이전 조건의 응답은 버리고 새 조건으로 다시 요청 [서버]
 - 선택값은 라이브러리별로 적용. 페이지를 다시 불러오면 전체로 초기화
 - Modern의 사진, 사진 앨범, 비디오 탭은 유형이 이미 정해져 있으므로 제외
 - "모두 재생"과 "셔플"은 Jellyfin의 기존 동작 유지
@@ -247,7 +249,10 @@ Jellyfin의 사진 라이브러리에서 다음 세 가지 문제를 해결하�
 
 ## 7. 제약과 위험
 
-- R2는 서버에서 처리하므로 네이티브 앱에도 적용됨. 앱의 전체 화면 뷰어가 크기를 지정해 요청하면 뷰어에서도 정지 이미지로 표시될 수 있음 [미검증]
+- R2는 서버에서 처리하므로 네이티브 앱에도 적용됨. 뷰어가 크기를 지정해 요청하는 앱에서는 뷰어도 정지 이미지로 표시
+  - Jellyfin for Android TV가 해당 [소스]. 같은 조건의 요청에 1프레임 응답 [서버]. 목록도 같은 옵션을 사용해 구분 불가
+  - Jellyfin Desktop은 web client를 사용하므로 뷰어에서 애니메이션 재생 [서버]
+- 화면 기능(R1, R4, R5, R8)은 Chrome 80 미만에서 동작하지 않음. Jellyfin의 원래 기능은 정상 [서버]
 - 정지 이미지는 `CachePath`에 보관하므로 서버의 cache 정리 작업이 30일 지난 파일을 삭제. 다음 요청에서 다시 추출 [소스]
 - 추출 실패로 원본을 응답해도 브라우저는 최대 1년간 보관. 디스크 부족처럼 일시적인 원인이 해결된 뒤에도 해당 브라우저에는 플러그인 버전이 바뀌거나 cache를 지울 때까지 애니메이션이 표시될 수 있음 [소스]
 - 다른 플러그인이 `IImageProcessor`를 factory 방식으로 먼저 등록하면 서비스 등록에 실패해 이 플러그인 전체가 비활성화됨 [소스]
