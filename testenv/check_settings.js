@@ -2,8 +2,7 @@
 // 사용법: node check_settings.js (플러그인을 설치한 시험 서버 필요)
 // 확인이 끝나거나 중간에 실패하면 처음 설정값으로 복원
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
-const { SERVER, CONTAINER, openBrowser } = require('./measure_browser.js');
+const { SERVER, restartServer, openBrowser } = require('./measure_browser.js');
 
 const PLUGIN_ID = '12ffe9b7-8f7a-4357-b687-3f8e0b162142';
 const PAGE_URL = `${SERVER}/web/#/configurationpage?name=Photo%20View%20Enhance`;
@@ -54,19 +53,6 @@ async function savePage(page, values) {
     await form.locator('button[type=submit]').click();
     assert.equal((await saved).status(), 204);
     assert.deepEqual(await readConfig(page), values);
-}
-
-async function restartServer() {
-    execFileSync('docker', ['restart', CONTAINER]);
-    for (let second = 0; second < 60; second++) {
-        const info = await fetch(`${SERVER}/System/Info/Public`).then((response) => response.json()).catch(() => ({}));
-        // DB 준비 중에 응답하는 임시 서버에는 이 값이 없음
-        if ('StartupWizardCompleted' in info) {
-            return;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-    }
-    throw new Error('서버 재시작 실패');
 }
 
 async function main() {

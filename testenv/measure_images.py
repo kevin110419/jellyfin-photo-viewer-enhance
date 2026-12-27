@@ -14,7 +14,7 @@ import urllib.request
 
 from PIL import Image
 
-from setup_server import PASSWORD, SERVER, call
+from setup_server import DATA, NATIVE, PASSWORD, SERVER, call
 
 CONTAINER = os.environ.get('CONTAINER', 'photo-view-enhance-test')
 ACCEPT = 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'  # Chrome의 <img> 요청과 동일
@@ -25,6 +25,8 @@ REQUESTS = {
 
 
 def error_count():
+    if NATIVE:
+        return (DATA / 'server.log').read_text(encoding='utf-8', errors='replace').count('Error encoding image')
     log = subprocess.run(['docker', 'logs', CONTAINER], capture_output=True, text=True, check=True)
     return (log.stdout + log.stderr).count('Error encoding image')
 

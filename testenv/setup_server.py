@@ -8,8 +8,12 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 SERVER = os.environ.get('SERVER', 'http://127.0.0.1:8096')
+DATA = Path(__file__).resolve().parent / 'data'
+NATIVE = os.environ.get('NATIVE')  # 컨테이너 대신 native_server.py의 서버 사용
+MEDIA = str(DATA / 'media') if NATIVE else '/media'
 PASSWORD = 'test'  # 이 컴퓨터에서만 접속 가능한 시험 서버 전용 값
 CLIENT = 'MediaBrowser Client="testenv", Device="testenv", DeviceId="testenv", Version="1"'
 
@@ -64,7 +68,7 @@ def main():
         call('POST', f'/Users/{user["Id"]}/Policy', policy, token)
 
     call('POST', '/Library/VirtualFolders',
-         {'LibraryOptions': {'EnablePhotos': True, 'PathInfos': [{'Path': '/media'}]}},
+         {'LibraryOptions': {'EnablePhotos': True, 'PathInfos': [{'Path': MEDIA}]}},
          token, name='사진', collectionType='homevideos', refreshLibrary='true')
 
     def scan_end_time():

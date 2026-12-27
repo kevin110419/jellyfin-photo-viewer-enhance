@@ -1,0 +1,116 @@
+# 7단계 통합 검증: Windows, macOS, 실제 arm64의 Jellyfin 서버에서 전체 시험 실행
+name: 서버별 통합 시험
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - .github/workflows/test-servers.yml
+      - Jellyfin.Plugin.PhotoViewEnhance/**
+      - testenv/**.js
+      - testenv/**.py
+      - testenv/**.sh
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  media:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install 'pillow>=11'
+          python3 testenv/make_media.py
+          tar cf media.tar -C testenv data/media
+          # Windows에서 쓸 수 없는 파일명 제외
+          tar cf media-windows.tar --exclude='*<img*' --exclude='*역슬래시*' -C testenv data/media
+      - uses: actions/upload-artifact@v4
+        with:
+          name: media
+          path: media*.tar
+          retention-days: 3
+
+  test:
+    needs: media
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            name: windows-x64
+            native: 1
+            media: media-windows.tar
+          - os: macos-15
+            name: macos-arm64
+            native: 1
+            media: media.tar
+          - os: ubuntu-24.04-arm
+            name: linux-arm64
+            media: media.tar
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.name }}
+    timeout-minutes: 60
+    env:
+      NATIVE: ${{ matrix.native }}
+      PYTHONUTF8: 1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          name: media
+      - name: 준비
+        run: |
+          tar xf ${{ matrix.media }} -C testenv
+          python3 -m pip install 'pillow>=11'
+          cd testenv
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Windows 서버 받기
+        if: runner.os == 'Windows'
+        run: |
+          curl -fsSL -o server.zip https://repo.jellyfin.org/files/server/windows/stable/v12.4/amd64/jellyfin_12.4-amd64.zip
+          unzip -q server.zip
+          echo "JELLYFIN=$(cygpath -w "$PWD/jellyfin/jellyfin.exe")" >> "$GITHUB_ENV"
+          echo "FFMPEG=$(cygpath -w "$(find "$PWD/jellyfin" -name ffmpeg.exe | head -1)")" >> "$GITHUB_ENV"
+      - name: macOS 서버 받기
+        if: runner.os == 'macOS'
+        run: |
+          curl -fsSL -o server.tar.xz https://repo.jellyfin.org/files/server/macos/stable/v12.4/arm64/jellyfin_12.4-arm64.tar.xz
+          tar xf server.tar.xz
+          FOLDER=https://repo.jellyfin.org/files/ffmpeg/macos/latest-8.x/arm64
+          FILE=$(curl -fsSL "$FOLDER/" | grep -o 'jellyfin-ffmpeg[^"]*_portable_macarm64-gpl.tar.xz' | head -1)
+          mkdir ffmpeg
+          curl -fsSL "$FOLDER/$FILE" | tar xJ -C ffmpeg
+          echo "JELLYFIN=$PWD/jellyfin/jellyfin" >> "$GITHUB_ENV"
+          echo "FFMPEG=$(find "$PWD/ffmpeg" -name ffmpeg -type f | head -1)" >> "$GITHUB_ENV"
+      - name: 단위 시험
+        run: dotnet test Jellyfin.Plugin.PhotoViewEnhance.Tests
+      - name: 통합 시험
+        if: always()
+        run: |
+          dotnet build Jellyfin.Plugin.PhotoViewEnhance -c Release
+          testenv/run_all.sh Jellyfin.Plugin.PhotoViewEnhance/bin/Release/net10.0/Jellyfin.Plugin.PhotoViewEnhance.dll results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.name }}
+          path: |
+            results
+            testenv/data/server.log
+          retention-days: 30

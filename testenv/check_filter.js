@@ -1,10 +1,9 @@
 // 5단계 확인: 유형 필터의 목록과 뷰어, 페이지 이동, 다른 기능과 함께 사용, 다른 라이브러리의 요청
 // 사용법: node check_filter.js [화면 기록 폴더] (플러그인을 설치한 시험 서버 필요)
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { SERVER, CONTAINER, openBrowser, openAlbum, recordErrors, call, login } = require('./measure_browser.js');
+const { SERVER, MEDIA, WORK, FFMPEG, runOnServer, openBrowser, openAlbum, recordErrors, call, login } = require('./measure_browser.js');
 
 const [OUTPUT] = process.argv.slice(2);
 const CORNER = { position: { x: 20, y: 20 } }; // 카드 가운데에는 재생 버튼이 있으므로 모서리를 클릭
@@ -376,15 +375,15 @@ async function checkLookupFailure() {
 const OTHERS = [['영화 시험', 'movies'], ['TV 시험', 'tvshows'], ['음악 시험', 'music']];
 
 async function addLibraries(token) {
-    execFileSync('docker', ['exec', CONTAINER, 'sh', '-c', `
-        mkdir -p '/tmp/filter/movies/영화 (2020)' '/tmp/filter/tvshows/드라마/Season 01' '/tmp/filter/music/가수/앨범' &&
-        cp '/media/혼합 폴더/비디오 01.mp4' '/tmp/filter/movies/영화 (2020)/영화 (2020).mp4' &&
-        cp '/media/혼합 폴더/비디오 01.mp4' '/tmp/filter/tvshows/드라마/Season 01/드라마 S01E01.mp4' &&
-        /usr/lib/jellyfin-ffmpeg/ffmpeg -v error -y -f lavfi -i sine=duration=5 -metadata title=노래 -metadata artist=가수 \
-            -metadata album=앨범 -metadata album_artist=가수 '/tmp/filter/music/가수/앨범/노래.mp3'`]);
+    runOnServer(`
+        mkdir -p '${WORK}/filter/movies/영화 (2020)' '${WORK}/filter/tvshows/드라마/Season 01' '${WORK}/filter/music/가수/앨범' &&
+        cp '${MEDIA}/혼합 폴더/비디오 01.mp4' '${WORK}/filter/movies/영화 (2020)/영화 (2020).mp4' &&
+        cp '${MEDIA}/혼합 폴더/비디오 01.mp4' '${WORK}/filter/tvshows/드라마/Season 01/드라마 S01E01.mp4' &&
+        '${FFMPEG}' -v error -y -f lavfi -i sine=duration=5 -metadata title=노래 -metadata artist=가수 \
+            -metadata album=앨범 -metadata album_artist=가수 '${WORK}/filter/music/가수/앨범/노래.mp3'`);
     for (const [name, type] of OTHERS) {
         await call(token, 'POST', `/Library/VirtualFolders?name=${encodeURIComponent(name)}&collectionType=${type}&refreshLibrary=${type === 'music'}`,
-            { LibraryOptions: { EnableInternetProviders: false, PathInfos: [{ Path: `/tmp/filter/${type}` }] } });
+            { LibraryOptions: { EnableInternetProviders: false, PathInfos: [{ Path: path.join(WORK, 'filter', type) }] } });
     }
     for (let i = 0; i < 60; i++) {
         const { Items } = await call(token, 'GET', '/Items?recursive=true&includeItemTypes=Movie,Episode,Audio');
@@ -400,7 +399,7 @@ async function removeLibraries(token) {
     for (const [name] of OTHERS) {
         await call(token, 'DELETE', `/Library/VirtualFolders?name=${encodeURIComponent(name)}&refreshLibrary=true`).catch(console.error);
     }
-    execFileSync('docker', ['exec', CONTAINER, 'rm', '-rf', '/tmp/filter']);
+    runOnServer(`rm -rf '${WORK}/filter'`);
 }
 
 async function recordOthers(layout, withScript) {

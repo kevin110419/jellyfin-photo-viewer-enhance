@@ -1,25 +1,11 @@
 // 7단계 확인: 플러그인을 삭제하면 이전에 방문한 브라우저를 포함해 원래 동작으로 복귀
 // 사용법: node check_remove.js (플러그인을 설치한 시험 서버 필요. 실행하면 플러그인이 삭제되므로 이후에 다시 설치)
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
-const { SERVER, CONTAINER, openBrowser, openAlbum, recordErrors, isAnimated, call, login } = require('./measure_browser.js');
+const { SERVER, restartServer, openBrowser, openAlbum, recordErrors, isAnimated, call, login } = require('./measure_browser.js');
 
 const PLUGIN_ID = '12ffe9b7-8f7a-4357-b687-3f8e0b162142';
 const CARD = '.card[data-id]:visible';
 const TRACES = '[class*=photoViewEnhance], [data-photoviewenhance-name], script[src*=PhotoViewEnhance]';
-
-async function restartServer() {
-    execFileSync('docker', ['restart', CONTAINER]);
-    for (let second = 0; second < 600; second++) {
-        const info = await fetch(`${SERVER}/System/Info/Public`).then((response) => response.json()).catch(() => ({}));
-        // DB 준비 중에 응답하는 임시 서버에는 이 값이 없음
-        if ('StartupWizardCompleted' in info) {
-            return;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-    }
-    throw new Error('서버 재시작 실패');
-}
 
 // 화면에 표시된 카드의 id와 이미지 주소
 const readCards = (page) => page.locator(CARD).evaluateAll((cards) => cards.map((card) =>

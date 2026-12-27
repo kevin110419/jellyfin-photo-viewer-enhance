@@ -7,6 +7,9 @@ const { SERVER, openBrowser, openAlbum, recordErrors, clearCache } = require('./
 
 const [OUTPUT] = process.argv.slice(2);
 const INJECTION = '<img src=x onerror=window.injected=1>.jpg';
+// Windows에서는 파일명에 쓸 수 없는 문자가 있어 '파일명 확인' 폴더에 긴 이름의 사진만 있음
+const WINDOWS = process.platform === 'win32';
+const NAME_COUNT = WINDOWS ? 1 : 3;
 const CORNER = { position: { x: 20, y: 20 } }; // 카드 가운데에는 재생 버튼이 있으므로 모서리를 클릭
 const PHOTO = ':is(.card, .listItem)[data-mediatype=Photo]:visible';
 const LABEL = '.slideshowDialog .photoViewEnhanceName';
@@ -22,7 +25,8 @@ async function capture(page, name) {
 const readPhotos = (page) => page.evaluate(async () => {
     const { Items } = await ApiClient.getItems(ApiClient.getCurrentUserId(),
         { Recursive: true, IncludeItemTypes: 'Photo', Fields: 'Path' });
-    return Object.fromEntries(Items.map(({ Id, Path }) => [Id, Path.slice(Path.lastIndexOf('/') + 1)]));
+    // Windows 서버의 경로는 드라이브 이름으로 시작
+    return Object.fromEntries(Items.map(({ Id, Path }) => [Id, Path.slice(Path.lastIndexOf(/^[A-Z]:/i.test(Path) ? '\\' : '/') + 1)]));
 });
 
 // 화면에 보이는 카드별 출력 문자열. 기존 제목이 파일명 옆에 보이면 함께 기록
@@ -122,7 +126,9 @@ async function checkViewer(page, layout, photos, albums) {
     await openAlbum(page, albums['파일명 확인']);
     await page.locator(PHOTO).first().click(CORNER);
     await expectLabel(page, photos, '특수 문자');
-    assert.equal(await page.locator(LABEL).textContent(), INJECTION);
+    if (!WINDOWS) {
+        assert.equal(await page.locator(LABEL).textContent(), INJECTION);
+    }
     await page.waitForTimeout(500);
     assert.equal(await page.evaluate(() => window.injected), undefined, '파일명이 HTML로 실행됨');
     await capture(page, `${layout}-뷰어`);
@@ -139,7 +145,7 @@ async function checkLayout(layout) {
 
         // 목록에서 사진 id를 모두 처음 조회하는 상태로 시작
         await page.reload();
-        for (const [album, count] of [['혼합 폴더', 3], ['하위 폴더', 1], ['사진만', 7], ['움짤', 26], ['파일명 확인', 3]]) {
+        for (const [album, count] of [['혼합 폴더', 3], ['하위 폴더', 1], ['사진만', 7], ['움짤', 26], ['파일명 확인', NAME_COUNT]]) {
             const before = lookups.length;
             await openAlbum(page, albums[album]);
             await expectNames(page, photos, count, album);
@@ -164,7 +170,7 @@ async function checkLayout(layout) {
             await clearCache(page);
             await page.goto(`${SERVER}/web/${albums['파일명 확인']}`);
             await page.locator(PHOTO).first().waitFor();
-            await expectNames(page, photos, 3, name, '파일명 확인');
+            await expectNames(page, photos, NAME_COUNT, name, '파일명 확인');
             // 보기 설정이 실제로 바뀐 상태에서 확인했는지 검사
             assert.ok(await page.locator(key === 'showTitle' ? '.cardText' : '.listItem').count() > 0, name);
             await capture(page, `${layout}-목록-${name}`);

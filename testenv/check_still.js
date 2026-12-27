@@ -12,7 +12,7 @@ async function checkSizeOptions(page) {
     const types = await page.evaluate(async (options) => {
         const { Items } = await ApiClient.getItems(ApiClient.getCurrentUserId(),
             { Recursive: true, IncludeItemTypes: 'Photo', Fields: 'Path' });
-        const { Id } = Items.find((item) => item.Path.endsWith('/gif 01.gif'));
+        const { Id } = Items.find((item) => item.Path.endsWith('gif 01.gif'));
         const responses = await Promise.all(options.map((option) => fetch(
             ApiClient.getUrl(`Items/${Id}/Images/Primary`, { [option]: 100 }),
             { headers: { Accept: 'image/webp' }, cache: 'no-store' })));

@@ -1,10 +1,9 @@
 // 6단계 확인: 뷰어의 비디오 재생 버튼, 재생 방법별 시작, 재생 후 화면, 재생 기록, 트랜스코딩, 설정
 // 사용법: node check_video.js [화면 기록 폴더] (플러그인을 설치한 시험 서버 필요)
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { BROWSER, SERVER, CONTAINER, openBrowser, openAlbum, clearCache, recordErrors, call, login } = require('./measure_browser.js');
+const { BROWSER, SERVER, MEDIA, WORK, FFMPEG, runOnServer, openBrowser, openAlbum, clearCache, recordErrors, call, login } = require('./measure_browser.js');
 
 const [OUTPUT] = process.argv.slice(2);
 const CORNER = { position: { x: 20, y: 20 } }; // 카드 가운데에는 재생 버튼이 있으므로 모서리를 클릭
@@ -289,12 +288,12 @@ async function checkSettings(settings, shown) {
 async function checkTranscoding() {
     const LIBRARY = '변환 시험';
     const { AccessToken: token } = await login();
-    execFileSync('docker', ['exec', CONTAINER, 'sh', '-c', `
-        mkdir -p /tmp/video/앨범 && cp '/media/혼합 폴더/사진 01.jpg' /tmp/video/앨범/ &&
-        /usr/lib/jellyfin-ffmpeg/ffmpeg -v error -y -i '/media/혼합 폴더/비디오 01.mp4' -c:v mpeg4 -c:a libmp3lame /tmp/video/앨범/변환.avi`]);
+    runOnServer(`
+        mkdir -p '${WORK}/video/앨범' && cp '${MEDIA}/혼합 폴더/사진 01.jpg' '${WORK}/video/앨범/' &&
+        '${FFMPEG}' -v error -y -i '${MEDIA}/혼합 폴더/비디오 01.mp4' -c:v mpeg4 -c:a libmp3lame '${WORK}/video/앨범/변환.avi'`);
     try {
         await call(token, 'POST', `/Library/VirtualFolders?name=${encodeURIComponent(LIBRARY)}&collectionType=homevideos&refreshLibrary=true`,
-            { LibraryOptions: { EnablePhotos: true, PathInfos: [{ Path: '/tmp/video' }] } });
+            { LibraryOptions: { EnablePhotos: true, PathInfos: [{ Path: path.join(WORK, 'video') }] } });
         let album;
         for (let i = 0; i < 60 && !album; i++) {
             await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -318,7 +317,7 @@ async function checkTranscoding() {
         }
     } finally {
         await call(token, 'DELETE', `/Library/VirtualFolders?name=${encodeURIComponent(LIBRARY)}&refreshLibrary=true`);
-        execFileSync('docker', ['exec', CONTAINER, 'rm', '-rf', '/tmp/video']);
+        runOnServer(`rm -rf '${WORK}/video'`);
     }
 }
 

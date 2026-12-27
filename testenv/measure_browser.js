@@ -1,7 +1,7 @@
 // 목록을 연 상태의 CPU 사용률 측정과 화면 기록
 // 사용법: node measure_browser.js <cpu|screens> <결과 폴더>
 // 필요 프로그램: Playwright, Docker
-// 환경 변수: BROWSER(chromium, firefox, webkit), SERVER와 CONTAINER(다른 시험 서버). cpu 측정은 chromium만 가능
+// 환경 변수: BROWSER(chromium, firefox, webkit), SERVER와 CONTAINER(다른 시험 서버). cpu 측정은 chromium과 컨테이너만 가능
 const playwright = require('playwright');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
@@ -12,6 +12,12 @@ const path = require('node:path');
 const BROWSER = process.env.BROWSER ?? 'chromium';
 const SERVER = process.env.SERVER ?? 'http://127.0.0.1:8096';
 const CONTAINER = process.env.CONTAINER ?? 'photo-view-enhance-test';
+// NATIVE를 지정하면 컨테이너 대신 native_server.py로 이 컴퓨터에서 실행한 서버 사용
+const { NATIVE } = process.env;
+const DATA = path.join(__dirname, 'data');
+const MEDIA = NATIVE ? path.join(DATA, 'media') : '/media';
+const WORK = NATIVE ? path.join(DATA, 'work') : '/tmp'; // 임시 라이브러리용
+const FFMPEG = NATIVE ? process.env.FFMPEG : '/usr/lib/jellyfin-ffmpeg/ffmpeg';
 const PASSWORD = 'test';
 const LAYOUTS = ['modern', 'desktop-legacy', 'tv'];
 const MEASURE_SECONDS = 10;
@@ -64,6 +70,29 @@ async function openBrowser(layout, user, deviceScaleFactor) {
         fs.rmSync(profile, { recursive: true, force: true });
     };
     return { context, page, albums, close };
+}
+
+// 서버가 실행되는 환경에서 shell 명령 실행
+function runOnServer(script) {
+    const [command, ...args] = NATIVE ? ['sh', '-c', script] : ['docker', 'exec', CONTAINER, 'sh', '-c', script];
+    execFileSync(command, args);
+}
+
+async function restartServer() {
+    if (NATIVE) {
+        execFileSync('python3', [path.join(__dirname, 'native_server.py')], { stdio: 'inherit' });
+    } else {
+        execFileSync('docker', ['restart', CONTAINER]);
+    }
+    for (let second = 0; second < 600; second++) {
+        const info = await fetch(`${SERVER}/System/Info/Public`).then((response) => response.json()).catch(() => ({}));
+        // DB 준비 중에 응답하는 임시 서버에는 이 값이 없음
+        if ('StartupWizardCompleted' in info) {
+            return;
+        }
+        await sleep(1000);
+    }
+    throw new Error('서버 재시작 실패');
 }
 
 // 브라우저 없이 서버 API 호출. 로그인 전에는 token에 빈 문자열 전달
@@ -223,7 +252,7 @@ async function captureLayout(layout, output) {
 async function inspectViewer(user, fileName) {
     const { page, albums, close } = await openBrowser('modern', user, 1);
     await openAlbum(page, albums['움짤']);
-    await page.locator(`.card[data-path$="/${fileName}"]`).click({ position: { x: 20, y: 20 } });
+    await page.locator(`.card[data-path$="${fileName}"]`).click({ position: { x: 20, y: 20 } });
     const slide = page.locator('.slideshowDialog .swiper-slide-active img');
     await slide.waitFor();
     await sleep(2000);
@@ -263,4 +292,6 @@ if (require.main === module) {
     main();
 }
 
-module.exports = { BROWSER, SERVER, CONTAINER, openBrowser, openAlbum, clearCache, recordErrors, isAnimated, call, login };
+module.exports = {
+    BROWSER, SERVER, MEDIA, WORK, FFMPEG, runOnServer, restartServer, openBrowser, openAlbum, clearCache, recordErrors, isAnimated, call, login
+};
