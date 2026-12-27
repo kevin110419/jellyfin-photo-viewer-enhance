@@ -24,7 +24,8 @@ public class ClientController : ControllerBase
             configuration.EnableTypeFilter,
             configuration.EnableListFileNames,
             configuration.EnableViewerFileNames,
-            configuration.EnableViewerVideoPlayback
+            configuration.EnableViewerVideoPlayback,
+            configuration.EnableViewerAnimationToggle
         };
     }
 }

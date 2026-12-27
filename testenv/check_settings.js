@@ -8,7 +8,7 @@ const PLUGIN_ID = '12ffe9b7-8f7a-4357-b687-3f8e0b162142';
 const PAGE_URL = `${SERVER}/web/#/configurationpage?name=Photo%20View%20Enhance`;
 const SETTINGS = [
     'EnableStillThumbnails', 'EnableTypeFilter', 'EnableListFileNames',
-    'EnableViewerFileNames', 'EnableViewerVideoPlayback'
+    'EnableViewerFileNames', 'EnableViewerVideoPlayback', 'EnableViewerAnimationToggle'
 ];
 
 const readConfig = (page) => page.evaluate((id) => ApiClient.getPluginConfiguration(id), PLUGIN_ID);

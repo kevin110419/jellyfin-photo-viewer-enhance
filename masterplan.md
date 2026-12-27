@@ -17,7 +17,7 @@
 | 6 | 뷰어의 비디오 재생 | R8 | 4, 5 | 완료 |
 | 7 | 통합 검증 | 필수 전체 | 2, 6 | 완료 |
 | 8 | 배포 | 필수 전체 | 7 | 완료 |
-| 9 | 추가 기능 | A2~A7 | 8 | 대기 |
+| 9 | 추가 기능 | A2~A8 | 8 | A8 완료, 나머지 대기 |
 
 - 2단계(서버)와 3~6단계(Web client)는 서로 독립적이므로 순서 교체 가능
 - 2단계를 먼저 두는 이유: CPU 문제를 해결하며, 화면 구조에 의존하지 않아 변경 위험이 낮음
@@ -46,7 +46,7 @@ jellyfin-photo-viewer-enhance/
     Web/
       ScriptInjectionStartupFilter.cs  index.html에 script 추가
       ClientController.cs              스크립트와 설정값 제공
-      client.js                        필터, 파일명, 비디오 재생 버튼
+      client.js                        필터, 파일명, 비디오 재생 버튼, 움짤 일시정지
   Jellyfin.Plugin.PhotoViewEnhance.Tests/
   testenv/                             시험 서버, 시험 파일 생성, 측정
     baseline.md                        0단계 기준값
@@ -346,6 +346,7 @@ jellyfin-photo-viewer-enhance/
 | A5 | 2단계 | `IScheduledTask` 구현 | 미리 생성된 이미지를 목록에서 사용, 실행 주기가 30일 미만 |
 | A6 | 2단계 | `StillFrameExtractor` | 첫 프레임이 단색인 파일에서 내용이 보이는 프레임 사용 |
 | A7 | 4단계 | 파일명 생성 함수, 설정 화면 | 각 설정이 목록과 뷰어에 반영 |
+| A8(완료) | 4, 6단계 | `client.js`의 `animate()` | feature-spec A8의 수용 기준 충족 |
 
 **추가 기능 연계**
 - A5와 A6을 함께 쓰면 프레임 선택 기준이 바뀔 때 기존 정지 이미지를 다시 생성해야 함

@@ -58,7 +58,7 @@ compare_media() {
     snapshot media-after.txt && cmp "$OUTPUT/media-before.txt" "$OUTPUT/media-after.txt" && echo '원본 파일 변경 없음'
 }
 check images compare_images
-for name in still targets script names filter video settings remove; do
+for name in still targets script names filter video animation settings remove; do
     check "$name" node "check_$name.js"
 done
 check media compare_media

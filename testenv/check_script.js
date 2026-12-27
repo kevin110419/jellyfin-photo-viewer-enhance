@@ -17,8 +17,8 @@ async function checkResponses() {
         assert.equal(response.headers.get('Cache-Control'), 'no-store', response.url);
     }
     assert.deepEqual(Object.keys(await settings.json()).sort(),
-        ['EnableListFileNames', 'EnableTypeFilter', 'EnableViewerFileNames', 'EnableViewerVideoPlayback']);
-    console.log('서버 응답: 설정 4개, 브라우저 보관 금지 정상');
+        ['EnableListFileNames', 'EnableTypeFilter', 'EnableViewerAnimationToggle', 'EnableViewerFileNames', 'EnableViewerVideoPlayback']);
+    console.log('서버 응답: 설정 5개, 브라우저 보관 금지 정상');
 }
 
 // 마지막 화면 전환 알림을 받은 시점의 주소와 표시 중인 화면 기록

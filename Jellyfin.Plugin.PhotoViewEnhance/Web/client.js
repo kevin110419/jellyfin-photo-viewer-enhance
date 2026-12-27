@@ -115,10 +115,202 @@
                 addPlayButton(viewer, slide);
             }
         });
-        // 키보드와 리모컨은 Enter로 바로 재생. 사용 중인 뷰어 버튼의 focus는 유지
+    }
+
+    // 뷰어의 움짤 재생과 일시정지
+    // <img>의 애니메이션은 멈출 수 없고, 프레임을 읽는 ImageDecoder는 http 주소로 접속하면 사용할 수 없음.
+    // 따라서 파일을 프레임별 정지 이미지로 나누어 canvas에 직접 재생
+    const animations = new WeakMap(); // 슬라이드별로 멈춘 재생을 다시 확인하는 함수
+
+    // 브라우저와 같이 10ms 이하의 표시 시간은 100ms로 처리
+    const frameDuration = (ms) => (ms <= 10 ? 100 : ms);
+
+    // dispose: 다음 프레임을 그리기 전의 처리. 2는 영역 지우기, 3은 그리기 전으로 복원, 그 외는 유지
+    function splitGif(bytes) {
+        const view = new DataView(bytes.buffer);
+        const colorTableSize = (flags) => (flags & 0x80 ? 3 << ((flags & 7) + 1) : 0);
+        const skipBlocks = (position) => {
+            while (bytes[position]) {
+                position += bytes[position] + 1;
+            }
+            return position + 1;
+        };
+        const frames = [];
+        let plays = 1; // 반복 정보가 없으면 한 번만 재생
+        let control = new Uint8Array(8); // 다음 프레임의 표시 시간, 투명색, dispose
+        let position = 13 + colorTableSize(bytes[10]);
+        const header = bytes.slice(0, position);
+        while (position < bytes.length) {
+            const start = position;
+            if (bytes[start] === 0x21) {
+                position = skipBlocks(start + 2);
+                if (bytes[start + 1] === 0xF9) {
+                    control = bytes.slice(start, position);
+                } else if (bytes[start + 1] === 0xFF && bytes[start + 14] === 3 && bytes[start + 15] === 1) {
+                    const loops = view.getUint16(start + 16, true);
+                    plays = loops ? loops + 1 : Infinity;
+                }
+            } else if (bytes[start] === 0x2C) {
+                position = skipBlocks(start + 11 + colorTableSize(bytes[start + 9]));
+                if (position > bytes.length) {
+                    break; // 끝이 잘린 파일
+                }
+                const [x, y, width, height] = [1, 3, 5, 7].map((offset) => view.getUint16(start + offset, true));
+                // 프레임 하나의 크기와 같은 GIF 생성. 위치는 canvas에 그릴 때 적용
+                const image = bytes.slice(start, position);
+                image.fill(0, 1, 5);
+                header.set(image.subarray(5, 9), 6);
+                frames.push({
+                    blob: new Blob([header, control[0] ? control : '', image, new Uint8Array([0x3B])]),
+                    x, y, width, height,
+                    duration: frameDuration((control[4] | control[5] << 8) * 10),
+                    dispose: control[3] >> 2 & 7
+                });
+                control = new Uint8Array(8);
+            } else {
+                break;
+            }
+        }
+        return { frames, plays };
+    }
+
+    function splitWebp(bytes) {
+        const view = new DataView(bytes.buffer);
+        const uint24 = (position) => view.getUint16(position, true) | bytes[position + 2] << 16;
+        const frames = [];
+        let plays = Infinity;
+        let profile = new Uint8Array(0); // 색 정보
+        for (let start = 12, end; start + 8 <= bytes.length; start = end) {
+            const name = String.fromCharCode(...bytes.subarray(start, start + 4));
+            const data = start + 8;
+            const size = view.getUint32(start + 4, true);
+            end = data + size + (size & 1);
+            if (name === 'ICCP') {
+                profile = bytes.slice(start, end);
+            } else if (name === 'ANIM') {
+                plays = view.getUint16(data + 4, true) || Infinity;
+            } else if (name === 'ANMF' && data + size <= bytes.length) {
+                const image = bytes.subarray(data + 16, data + size);
+                // 프레임 하나의 크기와 같은 WebP 생성. 위치는 canvas에 그릴 때 적용
+                const header = new Uint8Array(30);
+                header.set(new TextEncoder().encode('RIFF....WEBPVP8X'));
+                new DataView(header.buffer).setUint32(4, 22 + profile.length + image.length, true);
+                header[16] = 10;
+                header[20] = profile.length ? 0x30 : 0x10; // 투명도와 색 정보의 포함 여부
+                header.set(bytes.subarray(data + 6, data + 12), 24);
+                frames.push({
+                    blob: new Blob([header, profile, image]),
+                    x: uint24(data) * 2, y: uint24(data + 3) * 2,
+                    width: uint24(data + 6) + 1, height: uint24(data + 9) + 1,
+                    duration: frameDuration(uint24(data + 12)),
+                    dispose: bytes[data + 15] & 1 ? 2 : 0,
+                    replace: Boolean(bytes[data + 15] & 2) // 이전 내용과 섞지 않고 교체
+                });
+            }
+        }
+        return { frames, plays };
+    }
+
+    async function animate(slide, canvas) {
+        const image = slide.querySelector('img');
+        await image.decode(); // 먼저 받은 파일을 다시 사용하도록 이미지가 준비될 때까지 대기
+        const bytes = new Uint8Array(await (await fetch(image.src, { cache: 'force-cache' })).arrayBuffer());
+        const { frames, plays } = bytes[0] === 0x47 ? splitGif(bytes) : splitWebp(bytes);
+        if (frames.length < 2) {
+            return;
+        }
+
+        let paused;
+        let wake;
+        const setPaused = (value) => {
+            paused = value;
+            canvas.setAttribute('aria-label', paused ? '재생' : '일시정지');
+            wake?.();
+        };
+        const isActive = () => canvas.isConnected && slide.matches('.swiper-slide-active');
+        setPaused(false);
+        animations.set(slide, () => wake?.());
+        canvas.className = 'photoViewEnhanceAnimation';
+        canvas.setAttribute('role', 'button');
+        canvas.tabIndex = 0;
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        canvas.addEventListener('click', (event) => {
+            if (!event.defaultPrevented) { // swipe가 사진 위에서 끝난 경우 제외
+                setPaused(!paused);
+            }
+        });
+        canvas.addEventListener('keydown', (event) => {
+            if (['Enter', ' '].includes(event.key) && !event.repeat && isActive()) {
+                event.preventDefault();
+                setPaused(!paused);
+            }
+        });
+
+        const context = canvas.getContext('2d');
+        let remaining = plays;
+        let due = 0; // 다음 프레임을 표시할 시각
+        let previous;
+        let dispose;
+        for (let index = 0; ; index = (index + 1) % frames.length) {
+            const frame = frames[index];
+            const { x, y, width, height } = frame;
+            const bitmap = await createImageBitmap(frame.blob);
+            for (;;) {
+                await new Promise((resolve) => setTimeout(resolve, due - performance.now()));
+                if (!previous || (!paused && isActive())) {
+                    break;
+                }
+                // 뷰어가 닫히면 다시 호출되지 않으므로 여기서 끝남
+                await new Promise((resolve) => { wake = resolve; });
+                due = performance.now() + previous.duration;
+            }
+
+            dispose?.();
+            if (index === 0) {
+                context.clearRect(0, 0, canvas.width, canvas.height);
+            }
+            const before = frame.dispose === 3 ? context.getImageData(x, y, width, height) : undefined;
+            dispose = before ? () => context.putImageData(before, x, y)
+                : frame.dispose === 2 ? () => context.clearRect(x, y, width, height) : undefined;
+            if (frame.replace) {
+                context.clearRect(x, y, width, height);
+            }
+            context.drawImage(bitmap, x, y);
+            bitmap.close();
+            if (!previous) {
+                image.parentNode.prepend(canvas); // Swiper는 첫 번째 이미지 요소를 확대
+            }
+            previous = frame;
+            due = Math.max(due + frame.duration, performance.now());
+            if (index === frames.length - 1 && --remaining === 0) {
+                remaining = plays;
+                setPaused(true); // 누르면 처음부터 다시 재생
+            }
+        }
+    }
+
+    function showAnimations(viewer) {
+        viewer.querySelectorAll('.swiper-slide').forEach((slide) => {
+            if (animations.has(slide)) {
+                animations.get(slide)();
+            } else if (/\.(gif|webp)$/i.test(fileName(slide.dataset.itemid))) {
+                animations.set(slide, () => {});
+                const canvas = document.createElement('canvas');
+                animate(slide, canvas).catch((error) => {
+                    canvas.remove(); // 원래 이미지로 표시
+                    console.error('[PhotoViewEnhance] 움짤 재생 실패', error);
+                });
+            }
+        });
+    }
+
+    // 키보드와 리모컨은 Enter로 바로 조작. 사용 중인 뷰어 버튼의 focus는 유지
+    function focusControl(viewer) {
         const focused = viewer.querySelector(':focus');
-        if (!focused || focused.matches('.photoViewEnhancePlay')) {
-            viewer.querySelector('.swiper-slide-active .photoViewEnhancePlay')?.focus({ preventScroll: true });
+        if (!focused || focused.matches('.photoViewEnhancePlay, .photoViewEnhanceAnimation')) {
+            viewer.querySelector('.swiper-slide-active .photoViewEnhancePlay, .swiper-slide-active .photoViewEnhanceAnimation')
+                ?.focus({ preventScroll: true });
         }
     }
 
@@ -131,6 +323,10 @@
         if (settings.EnableViewerVideoPlayback) {
             showPlayButtons(viewer);
         }
+        if (settings.EnableViewerAnimationToggle) {
+            showAnimations(viewer);
+        }
+        focusControl(viewer);
     }
 
     // 유형 필터
@@ -327,7 +523,7 @@
         }
         const cards = settings.EnableListFileNames
             ? [...document.querySelectorAll('.card[data-mediatype=Photo], .listItem[data-mediatype=Photo]')] : [];
-        const viewers = settings.EnableViewerFileNames || settings.EnableViewerVideoPlayback
+        const viewers = settings.EnableViewerFileNames || settings.EnableViewerVideoPlayback || settings.EnableViewerAnimationToggle
             ? [...document.querySelectorAll('.slideshowDialog')] : [];
         cards.forEach(showInCard);
         viewers.forEach(showInViewer);
@@ -425,8 +621,16 @@
             visibility: hidden;
         }
         /* TV layout에서 뷰어 전체를 덮는 빈 요소. 포인터로 버튼을 누를 수 있게 함 */
-        .slideshowDialog:has(.photoViewEnhancePlay) > .slideshowImage {
+        .slideshowDialog:has(.photoViewEnhancePlay, .photoViewEnhanceAnimation) > .slideshowImage {
             pointer-events: none;
+        }
+        .photoViewEnhanceAnimation {
+            outline: none; /* 슬라이드를 이동할 때마다 자동으로 선택되므로 테두리 생략 */
+            cursor: pointer;
+        }
+        /* 원래 이미지와 Safari의 확대용 이미지 */
+        .photoViewEnhanceAnimation ~ * {
+            display: none;
         }`;
     document.head.append(style);
     const observer = new MutationObserver(update);

@@ -21,4 +21,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>뷰어 비디오 재생 (R8).</summary>
     public bool EnableViewerVideoPlayback { get; set; } = true;
+
+    /// <summary>뷰어 움짤 재생/일시정지 (A8).</summary>
+    public bool EnableViewerAnimationToggle { get; set; } = true;
 }
