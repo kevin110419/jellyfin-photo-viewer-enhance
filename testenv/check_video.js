@@ -113,7 +113,7 @@ async function checkSwipe(page, videos) {
     assert.equal(await page.locator(ACTIVE).getAttribute('data-itemid'), before);
     await page.mouse.move(startX, startY);
     await page.mouse.down();
-    await page.mouse.move(startX - 600, startY, { steps: 3 }); // 천천히 끌면 화면 폭의 절반을 넘어야 이동
+    await page.mouse.move(startX - 700, startY, { steps: 20 }); // 천천히 끌면 첫 이동을 뺀 거리가 화면 폭의 절반을 넘어야 이동
     await page.mouse.up();
     await page.waitForTimeout(1500);
     assert.equal(await page.locator(VIEWER).count(), 1, 'swipe로 재생이 시작됨');

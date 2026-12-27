@@ -85,7 +85,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           curl -fsSL -o server.zip https://repo.jellyfin.org/files/server/windows/stable/v12.4/amd64/jellyfin_12.4-amd64.zip
-          unzip -q server.zip
+          python3 -m zipfile -e server.zip .
           echo "JELLYFIN=$(cygpath -w "$PWD/jellyfin/jellyfin.exe")" >> "$GITHUB_ENV"
           echo "FFMPEG=$(cygpath -w "$(find "$PWD/jellyfin" -name ffmpeg.exe | head -1)")" >> "$GITHUB_ENV"
       - name: macOS 서버 받기
