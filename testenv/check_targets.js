@@ -41,7 +41,8 @@ async function main() {
         }, '영화 등록 실패');
         const photos = await waitFor(async () => {
             const items = (await readItems('includeItemTypes=Photo')).filter((item) => item.Path.includes('targets'));
-            return items.length === 2 && items;
+            // 등록 직후에는 이미지 정보가 없어 404로 응답하는 순간이 있음
+            return items.length === 2 && items.every((item) => item.ImageTags.Primary) && items;
         }, '움짤 등록 실패');
 
         // 크기를 지정해도 플러그인이 없을 때와 같이 GIF 원본 응답

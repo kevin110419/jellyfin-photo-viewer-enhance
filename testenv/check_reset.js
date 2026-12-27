@@ -80,7 +80,7 @@ async function checkLayout(layout, methods, settings) {
         await openAlbum(page, albums['움짤']);
         await page.addStyleTag({ content: '.swiper-slide-img, .photoViewEnhanceAnimation { width: 100%; height: 100%; }' });
         await page.locator('.card[data-mediatype=Photo]:visible').nth(3).click({ position: { x: 20, y: 20 } });
-        await page.locator(`${ACTIVE} img`).waitFor();
+        await page.locator(ACTIVE).waitFor();
         const first = await page.locator(ACTIVE).getAttribute('data-itemid');
         // 설정이 켜져 있으면 <img> 대신 canvas에 재생
         await page.locator(settings ? `${ACTIVE} img` : `${ACTIVE} canvas`).waitFor();

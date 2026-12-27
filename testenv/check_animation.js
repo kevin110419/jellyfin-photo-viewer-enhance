@@ -153,8 +153,9 @@ async function checkFrames() {
                 await page.waitForTimeout(2500);
                 assert.equal(await page.evaluate(() => window.drawn.length), plays * 10, `${name}: 끝난 뒤 다시 재생`);
             } else {
-                // 두 번째 반복부터 세 번째 반복까지의 시간
-                const loop = result.times[10] - result.times[5];
+                // 한 번 재생하는 시간. 컴퓨터가 잠시 느려져 늦게 그린 프레임의 영향이 없도록 중앙값 사용
+                const loops = result.times.slice(5, 11).map((time, index) => time - result.times[index]).sort((a, b) => a - b);
+                const loop = (loops[2] + loops[3]) / 2;
                 assert.ok(Math.abs(loop - duration) < 60, `${name}: 한 번 재생에 ${loop}ms`);
             }
             await page.unroute(requests);
