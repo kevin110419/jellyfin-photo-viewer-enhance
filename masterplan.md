@@ -15,7 +15,7 @@
 | 4 | 파일명 표시 | R4, R5 | 3 | 완료 |
 | 5 | 유형 필터 | R1 | 3 | 완료 |
 | 6 | 뷰어의 비디오 재생 | R8 | 4, 5 | 완료 |
-| 7 | 통합 검증 | 필수 전체 | 2, 6 | 진행 중 |
+| 7 | 통합 검증 | 필수 전체 | 2, 6 | 완료 |
 | 8 | 배포 | 필수 전체 | 7 | 대기 |
 | 9 | 추가 기능 | A2~A7 | 8 | 대기 |
 
@@ -28,6 +28,7 @@
 jellyfin-photo-viewer-enhance/
   feature-spec.md
   masterplan.md
+  .github/workflows/test-servers.yml   서버별 통합 시험
   Jellyfin.Plugin.PhotoViewEnhance/
     Jellyfin.Plugin.PhotoViewEnhance.csproj
     Plugin.cs                          플러그인 본체
@@ -273,7 +274,7 @@ jellyfin-photo-viewer-enhance/
 
 ## 7단계. 통합 검증
 
-- 결과: [testenv/stage7.md](testenv/stage7.md). 실제 기기와 다른 OS가 필요한 조합은 미시험
+- 결과: [testenv/stage7.md](testenv/stage7.md). 서버 조합은 모두 확인. Safari 등 실제 기기가 필요한 조합은 미시험
 
 **선행 조건**
 - 2, 6단계 완료

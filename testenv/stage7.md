@@ -1,7 +1,7 @@
 # 7단계 결과: 통합 검증
 
-- 확인일: 2026-12-26
-- 상태: **미완료**. 이 환경에서 가능한 조합만 확인. 남은 항목은 6장
+- 확인일: 2026-12-26, 2026-12-27(Windows, macOS, 실제 arm64)
+- 상태: **완료**. 6장의 항목은 미시험으로 두고 완료 처리(사용자 결정, 2026-12-27). 통과로 처리하지 않음
 - 서버: Jellyfin 12.4.0 (`jellyfin/jellyfin:12.4` 컨테이너), 플러그인 1.0.0.0(1장의 결함 수정 포함)
 - 화면과 응답 기록: [results/stage7](results/stage7)
 
@@ -18,6 +18,9 @@
 |---|---|
 | `node check_<이름>.js` | 기존 시험. 환경 변수 `BROWSER`(`chromium`, `firefox`, `webkit`), `SERVER`, `CONTAINER`로 대상 지정 |
 | `node check_remove.js` | 플러그인 삭제 후 복귀. 실행하면 플러그인이 삭제되므로 이후에 다시 설치 |
+| `./run_all.sh <플러그인 DLL> <결과 폴더>` | 새 서버에서 설치 전 기록, 설치, 전체 시험, 삭제, 원본 파일 비교를 차례로 실행. `NATIVE=1`이면 컨테이너 대신 `native_server.py`로 서버 실행 |
+
+- 서버별 시험: `.github/workflows/test-servers.yml`. `dev`에 플러그인이나 시험 스크립트의 변경을 푸시하면 GitHub Actions에서 Windows x64, macOS arm64, Linux arm64의 `run_all.sh` 실행
 
 - Firefox, WebKit: `mcr.microsoft.com/playwright:v1.63.0-noble` 컨테이너에서 실행
 - 쓰기 가능한 미디어 폴더: 시험 파일의 사본을 `:ro` 없이 연결한 두 번째 서버
@@ -46,14 +49,27 @@
 
 원본 파일: 두 서버 모두 시험 전후의 파일 목록, 크기, 수정 시각, SHA-256이 동일.
 
-arm64(QEMU):
+서버별 결과(Chromium 159, GitHub Actions [실행 기록](https://github.com/kevin110419/jellyfin-photo-viewer-enhance/actions/runs/52055775313)):
+
+| 서버 | 실행 방법 | 단위 시험 33건 | `run_all.sh`의 시험 9개 |
+|---|---|---|---|
+| Windows Server 2025 x64 | 공식 zip | 통과 | 통과 |
+| macOS 15 arm64 | 공식 tar.xz | 통과 | 통과 |
+| Ubuntu 24.04 arm64(실제 arm64) | 공식 컨테이너 | 통과 | 통과 |
+
+- 시험 9개: 이미지 응답, `check_still.js`, `check_script.js`, `check_names.js`, `check_filter.js`, `check_video.js`, `check_settings.js`, `check_remove.js`, 원본 파일 비교
+- Windows: 파일명에 쓸 수 없는 문자(`<`, `>`, `\`)가 있는 시험 파일 2개 제외. 이미지 응답은 188건 비교
+- 첫 실행의 macOS 실패: `check_video.js`의 끌기가 300ms를 넘으면 Swiper의 이동 조건(첫 이동을 뺀 거리가 화면 폭의 절반 이상)에 미달. 플러그인을 차단해도 동일하므로 시험의 끄는 거리를 수정
+- 설치 프로그램(Windows exe, macOS dmg)과 Intel Mac은 미시험
+
+arm64(QEMU, 실제 arm64 시험 전의 기록):
 
 | 항목 | 결과 |
 |---|---|
 | 이미지 응답 | 플러그인 유무 비교 통과. 정지 이미지 56건, 그 외 140건은 동일 |
 | `check_still.js`, `check_script.js`, `check_settings.js`, `check_remove.js` | 통과 |
 | `check_names.js`, `check_filter.js`의 layout 4종 | 원래의 대기 시간(5~10초)으로는 실패, 약 10배로 늘린 사본에서 통과 |
-| `check_video.js` | 재생은 시작되지만 재생 횟수가 기록되지 않아 실패. 원인 미확인이므로 미시험으로 분류 |
+| `check_video.js` | 재생은 시작되지만 재생 횟수가 기록되지 않아 실패. 실제 arm64에서는 통과 |
 
 - 비디오에서 만든 앨범 커버는 플러그인이 없어도 x64와 byte가 다르므로, x64 기준값 대신 같은 서버에서 비교
 
@@ -84,12 +100,10 @@ arm64(QEMU):
 - Android TV의 요청 조건(`maxWidth=1920&maxHeight=1080`)으로 확인한 응답 [서버]: 정지 섬네일을 끄면 60프레임, 켜면 1프레임. 목록도 같은 이름의 옵션을 사용하므로 요청 형식만으로는 뷰어를 구분할 수 없음 [소스]
 - Android TV 앱을 실제로 실행한 확인은 하지 않음
 
-## 6. 남은 항목
+## 6. 미시험 항목
 
 | 항목 | 이 환경에서 확인하지 못한 이유 | 확인 방법 |
 |---|---|---|
-| Windows x64, macOS 서버 | 해당 OS 필요 | 아래의 직접 확인 순서 |
-| Linux arm64 실제 기기 | QEMU로만 확인. 비디오 재생 기록은 미확인 | 아래의 직접 확인 순서 |
 | Safari(macOS, iOS) | Apple 기기 필요 | 비디오 슬라이드의 버튼을 터치해 재생되는지 우선 확인 |
 | 실제 touch 기기, TV 리모컨 | 기기 필요 | 뷰어의 swipe, 비디오 버튼 |
 | Android TV 앱 | 기기 필요 | 뷰어에서 움직이는 WebP·GIF가 정지 상태인지 확인 |

@@ -15,7 +15,7 @@ Jellyfin 12.4.0의 사진 라이브러리를 개선하는 플러그인. 개발 �
 
 | 구분 | 확인함 | 미시험 |
 |---|---|---|
-| 서버 | Linux x64 공식 컨테이너, Linux arm64 공식 컨테이너(QEMU 에뮬레이션, 비디오 재생 기록 제외) | Windows, macOS, 실제 arm64 기기 |
+| 서버 | Linux x64·arm64 공식 컨테이너, Windows x64(zip), macOS arm64(tar.xz) | Windows와 macOS의 설치 프로그램, Intel Mac |
 | 브라우저 | Chromium 159, Firefox 155 | Safari(Playwright의 Linux용 WebKit으로만 확인. 터치 재생과 트랜스코딩 제외) |
 | layout | Modern, Legacy desktop·mobile, TV | 실제 touch 기기, TV 리모컨 |
 | 네이티브 앱 | Jellyfin Desktop(Linux)의 목록과 뷰어 | Jellyfin Desktop의 비디오 재생, 그 외 앱 |
