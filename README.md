@@ -13,13 +13,15 @@ Jellyfin의 사진 라이브러리를 개선하는 플러그인. 지원 버전�
 
 ## 설치
 
-1. Jellyfin 대시보드의 플러그인 화면에서 저장소 관리로 이동해 다음 주소를 추가
+1. Jellyfin 대시보드의 플러그인 화면에서 "저장소 관리"를 누르고 "새 저장소"에 이름과 다음 주소를 추가
 
    ```
    https://raw.githubusercontent.com/kevin110419/jellyfin-photo-viewer-enhance/main/manifest.json
    ```
 
-2. 플러그인 목록에서 "Photo View Enhance" 설치
+2. 플러그인 화면으로 돌아가 "사용가능"을 누르고, "Photo View Enhance" 카드의 그림을 눌러 설치
+   - 목록은 기본으로 "설치됨"만 표시
+   - 공식 저장소가 아니므로 표시되는 경고 창에서 "설치"를 한 번 더 선택
 3. 서버를 재시작하고 상태가 Active인지 확인
 
 - 삭제: 플러그인 화면에서 제거하고 서버 재시작. 원래 화면으로 복귀
