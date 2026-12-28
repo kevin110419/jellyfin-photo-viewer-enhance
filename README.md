@@ -30,8 +30,6 @@
 
 ## 설치
 
-- 아래 순서로 설치되는 버전은 1.0.0.0. 1.0.1.0과 1.0.2.0은 `manifest.json`에 미등록이며 [릴리스](https://github.com/kevin110419/jellyfin-photo-viewer-enhance/releases)의 zip으로만 제공
-
 1. Jellyfin 대시보드의 플러그인 화면에서 "저장소 관리"를 누르고 "새 저장소"에 이름과 다음 주소 추가
 
    ```
