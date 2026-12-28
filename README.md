@@ -1,20 +1,38 @@
 # jellyfin-photo-viewer-enhance
 
-Jellyfin의 사진 라이브러리를 개선하는 플러그인. 지원 버전은 Jellyfin 12.4.0 이상이며, 12.4.0에서만 시험.
+- Jellyfin의 사진 라이브러리를 개선하는 플러그인
+- 최신 릴리스: [v1.0.2](https://github.com/kevin110419/jellyfin-photo-viewer-enhance/releases/tag/v1.0.2)(플러그인 버전 1.0.2.0)
 
-| 기능 | 상태 |
+## 기능
+
+| 기능 | 제공 버전 |
 |---|---|
-| 움직이는 WebP·GIF를 목록에서는 정지 이미지로, 뷰어에서는 애니메이션으로 표시 | 구현 완료 |
-| 목록과 뷰어에 파일명 표시 | 구현 완료 |
-| 사진·비디오 유형 필터 | 구현 완료 |
-| 뷰어에서 비디오 재생 | 구현 완료 |
-| 뷰어에서 움직이는 WebP·GIF를 눌러 재생·일시정지 | 구현 완료, 미배포 |
+| 움직이는 WebP·GIF를 목록에서는 정지 이미지로, 뷰어에서는 애니메이션으로 표시 | 1.0.0.0 이상 |
+| 목록과 뷰어에 파일명 표시 | 1.0.0.0 이상 |
+| 사진·비디오 유형 필터 | 1.0.0.0 이상 |
+| 뷰어에서 비디오 재생 | 1.0.0.0 이상 |
+| 뷰어의 파일명을 재생·이동 버튼과 함께 표시하고 숨김 | 1.0.1.0 이상 |
+| 뷰어에서 움직이는 WebP·GIF를 눌러 재생·일시정지 | 1.0.2.0 이상 |
+| 다른 사진으로 넘어갔다가 돌아오면 첫 프레임부터 재생 | 1.0.2.0 이상 |
 
-- 설정 화면의 6개 항목 모두 동작
+- 설정 화면에서 기능별로 켜고 끄기 가능. 항목 6개, 기본값은 모두 켜짐(1.0.2.0 기준)
+
+## 요구사항(Requirements)
+
+| 용도 | 필요 항목 |
+|---|---|
+| 서버 | Jellyfin 12.4.0 이상. 12.4.0에서만 시험 |
+| 브라우저 | Chrome 80 이상에 해당하는 브라우저. 정지 섬네일은 서버 기능이므로 브라우저 버전과 무관 |
+| 배포 파일 만들기 | .NET 10 SDK, Python, [JPRM](https://pypi.org/project/jprm/) |
+| 시험 실행 | Docker, Python 3.10 이상, Pillow 11 이상, ffmpeg, Node.js, Playwright. 상세 조건은 [testenv/baseline.md](testenv/baseline.md) 1장 참조 |
+
+- 사용만 하는 경우 서버와 브라우저 항목만 해당
 
 ## 설치
 
-1. Jellyfin 대시보드의 플러그인 화면에서 "저장소 관리"를 누르고 "새 저장소"에 이름과 다음 주소를 추가
+- 아래 순서로 설치되는 버전은 1.0.0.0. 1.0.1.0과 1.0.2.0은 `manifest.json`에 미등록이며 [릴리스](https://github.com/kevin110419/jellyfin-photo-viewer-enhance/releases)의 zip으로만 제공
+
+1. Jellyfin 대시보드의 플러그인 화면에서 "저장소 관리"를 누르고 "새 저장소"에 이름과 다음 주소 추가
 
    ```
    https://raw.githubusercontent.com/kevin110419/jellyfin-photo-viewer-enhance/main/manifest.json
@@ -25,7 +43,7 @@ Jellyfin의 사진 라이브러리를 개선하는 플러그인. 지원 버전�
    - 공식 저장소가 아니므로 표시되는 경고 창에서 "설치"를 한 번 더 선택
 3. 서버를 재시작하고 상태가 Active인지 확인
 
-- 삭제: 플러그인 화면에서 제거하고 서버 재시작. 원래 화면으로 복귀
+- 삭제: 플러그인 화면에서 제거하고 서버 재시작. 이후 원래 화면으로 복귀
 
 ## 확인한 환경
 
@@ -36,16 +54,18 @@ Jellyfin의 사진 라이브러리를 개선하는 플러그인. 지원 버전�
 | layout | Modern, Legacy desktop·mobile, TV | 실제 touch 기기, TV 리모컨 |
 | 네이티브 앱 | Jellyfin Desktop(Linux)의 목록과 뷰어 | Jellyfin Desktop의 비디오 재생, 그 외 앱 |
 
+- 뷰어의 움짤 재생·일시정지는 Chromium에서만 확인. Firefox, Safari, 실제 touch 기기, TV 리모컨은 미시험
 - 미디어 폴더는 읽기 전용과 쓰기 가능 모두 확인. 원본 파일의 변경 없음
 
 ## 제약
 
-- 필터, 파일명, 비디오 재생 버튼, 움짤 일시정지는 Chrome 80 이상에 해당하는 브라우저 필요. 더 오래된 브라우저에서는 Jellyfin의 원래 화면만 표시
-- Jellyfin for Android TV는 뷰어에서도 크기를 지정해 요청하므로, "정지 섬네일 사용"을 켜면 뷰어의 움직이는 WebP·GIF도 정지 이미지로 표시됨(앱의 소스와 서버 응답으로 확인, 앱에서는 미시험)
+- Chrome 80 미만에 해당하는 브라우저에서는 필터, 파일명, 비디오 재생 버튼, 움짤 일시정지 없이 Jellyfin의 원래 화면만 표시
+- Jellyfin for Android TV는 뷰어에서도 크기를 지정해 요청하므로, "정지 섬네일 사용"을 켜면 뷰어의 움직이는 WebP·GIF도 정지 이미지로 표시(앱의 소스와 서버 응답으로 확인, 앱에서는 미시험)
 
 ## 배포 파일 만들기
 
-.NET 10 SDK와 Python 필요. 버전과 변경 내용은 `Jellyfin.Plugin.PhotoViewEnhance/build.yaml`에서 변경.
+- 필요 프로그램: [요구사항](#요구사항requirements) 참조
+- 버전과 변경 내용: `Jellyfin.Plugin.PhotoViewEnhance/build.yaml`에서 변경
 
 ```
 pip install jprm
@@ -54,11 +74,12 @@ jprm plugin build Jellyfin.Plugin.PhotoViewEnhance --output bin
 jprm repo add --plugin-url <zip의 다운로드 주소> ./manifest.json bin/photo-view-enhance_<버전>.zip
 ```
 
-- zip은 GitHub 릴리스에 올리고, 같은 zip으로 만든 `manifest.json`을 `main`에 반영. 다시 빌드하면 MD5가 달라지므로 올린 파일을 그대로 사용
+- zip은 GitHub 릴리스에 업로드, 같은 zip으로 만든 `manifest.json`은 `main`에 반영
+- 다시 빌드하면 MD5가 달라지므로 업로드한 파일을 그대로 사용
 
 ## 라이선스
 
-[GPL-3.0](LICENSE)
+- [GPL-3.0](LICENSE)
 
 ## 문서
 
